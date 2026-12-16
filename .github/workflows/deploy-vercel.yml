@@ -23,6 +23,4 @@ jobs:
           node-version: 20
       - name: Check token
         run: test -n "${{ secrets.VERCEL_TOKEN }}" || (echo "::error::Missing repository secret VERCEL_TOKEN"; exit 1)
-      - run: npx --yes vercel@latest pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
-      - run: npx --yes vercel@latest build --prod --token=${{ secrets.VERCEL_TOKEN }}
-      - run: npx --yes vercel@latest deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - run: npx --yes vercel@latest deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
