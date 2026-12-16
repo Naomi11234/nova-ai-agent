@@ -1,0 +1,4 @@
+-r requirements.txt
+uvicorn
+pytest
+anthropic  # optional: real LLM brain for agents

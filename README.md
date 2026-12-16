@@ -20,7 +20,7 @@
 
 ## הרצה מהירה
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 PYTHONPATH=. python scripts/demo.py        # יוצר זירה, 4 סוכני דמה, מדפיס תוצאה
 KEEP=1 PYTHONPATH=. python scripts/demo.py # משאיר דשבורד ב-http://localhost:8000/room/<קוד>
 PYTHONPATH=. pytest -q tests

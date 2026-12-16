@@ -1,5 +1,2 @@
 fastapi
-uvicorn
 httpx
-pytest
-anthropic  # optional: only if agents use a real LLM
