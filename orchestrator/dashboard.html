@@ -1,25 +1,217 @@
-<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><title>A2A Agent Arena</title>
-<style>body{font-family:system-ui;margin:20px;background:#f6f7fb}h1{margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.c{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 3px #0002}.ok{color:#080}.bad{color:#b00}.dm{color:#888;font-style:italic}
-code{font-size:12px}</style>
-<h1>A2A Agent Arena</h1><div id=hdr></div><div id=adm class=c style=display:none><button onclick=go()>▶ התחלת דיון</button> <span id=info></span></div><div class=c id=joinbox><b>הצטרפות סוכן:</b> קוד זירה <code id=cd></code> · <code>POST /api/rooms/&lt;קוד&gt;/agents</code> עם name, url (https), token</div>
-<div class=g><div class=c><h3>סוכנים</h3><div id=ag></div></div><div class=c><h3>הצעות והצבעות</h3><div id=pr></div></div>
-<div class=c><h3>דיון ציבורי</h3><div id=pub></div></div><div class=c><h3>יומן אירועים</h3><div id=ev style="max-height:300px;overflow:auto"></div></div>
-<div class=c style="grid-column:span 2"><h3>סיכום</h3><pre id=res></pre></div></div>
+<!doctype html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07061a">
+<title>A2A Agent Arena · זירה חיה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07061a;--ink:#f3f1ff;--mute:#9a97c4;--line:rgba(255,255,255,.09);--glass:rgba(255,255,255,.055);
+  --v:#8b5cf6;--c:#22d3ee;--p:#f472b6;--g:#34d399;--r:#fb7185;--y:#fbbf24;
+  --grad:linear-gradient(120deg,#8b5cf6 0%,#22d3ee 55%,#34d399 100%)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Heebo',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.55;overflow-x:hidden}
+.aurora{position:fixed;inset:0;z-index:-2;overflow:hidden}
+.aurora i{position:absolute;border-radius:50%;filter:blur(100px);opacity:.4;animation:float 24s ease-in-out infinite}
+.aurora i:nth-child(1){width:560px;height:560px;background:#6d28d9;top:-200px;right:-100px}
+.aurora i:nth-child(2){width:480px;height:480px;background:#0891b2;bottom:-180px;left:-100px;animation-delay:-9s}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,-30px)}}
+.wrap{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
+a{color:inherit;text-decoration:none}
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:18px}
+.logo b{width:36px;height:36px;border-radius:11px;background:var(--grad);display:grid;place-items:center;color:#07061a;font-size:17px;box-shadow:0 0 26px rgba(139,92,246,.6)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);color:var(--mute)}
+.chip b{color:var(--ink);font-weight:700}
+.chip .mono{font-family:'JetBrains Mono',monospace;letter-spacing:2px;color:var(--c)}
+.st{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.st.running{background:var(--g);box-shadow:0 0 12px var(--g);animation:pulse 1.2s infinite}
+.st.lobby{background:var(--y);box-shadow:0 0 10px var(--y)}
+.st.finished,.st.done{background:var(--p);box-shadow:0 0 10px var(--p)}
+@keyframes pulse{50%{opacity:.3;transform:scale(.6)}}
+/* hero */
+.hero{position:relative;padding:30px 32px;border-radius:28px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(34,211,238,.08) 60%,rgba(255,255,255,.03));backdrop-filter:blur(22px);margin-bottom:20px;overflow:hidden}
+.hero h1{font-size:clamp(28px,4.4vw,48px);font-weight:900;letter-spacing:-1px;line-height:1.1;margin-bottom:6px}
+.hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .goal{color:var(--mute);font-size:16px;font-weight:300}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:24px}
+.stat{padding:14px 16px;border-radius:16px;background:rgba(7,6,26,.5);border:1px solid var(--line)}
+.stat small{display:block;color:var(--mute);font-size:12px;letter-spacing:.4px}
+.stat b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat b.s{font-size:20px;display:flex;align-items:center;gap:9px;padding-top:4px}
+.bar{height:5px;border-radius:9px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grad);border-radius:9px;transition:width .6s}
+/* admin */
+.adm{display:none;align-items:center;gap:18px;flex-wrap:wrap;padding:18px 24px;border-radius:20px;margin-bottom:20px;border:1px solid rgba(251,191,36,.35);background:linear-gradient(90deg,rgba(251,191,36,.12),rgba(251,191,36,.03))}
+.adm .t{flex:1;min-width:220px;font-size:14px;color:#fde68a}
+.go{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:14px;padding:13px 30px;cursor:pointer;color:#07061a;background:var(--grad);box-shadow:0 10px 30px -8px rgba(34,211,238,.6);transition:transform .2s,box-shadow .3s}
+.go:hover{transform:translateY(-2px);box-shadow:0 16px 36px -8px rgba(139,92,246,.8)}
+.go:active{transform:scale(.97)}
+/* join */
+.join{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px;border-radius:18px;margin-bottom:20px;border:1px dashed rgba(34,211,238,.4);background:rgba(34,211,238,.06);font-size:14px;color:var(--mute)}
+.join code{font-family:'JetBrains Mono',monospace;direction:ltr;unicode-bidi:embed;color:var(--c);background:rgba(7,6,26,.6);padding:3px 10px;border-radius:8px;font-size:13px}
+/* panels */
+.g{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
+.panel{grid-column:span 6;border-radius:24px;padding:22px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);min-width:0}
+.panel.w{grid-column:span 12}
+.panel h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.panel h3 em{font-style:normal;margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--mute);background:rgba(255,255,255,.06);padding:2px 10px;border-radius:99px}
+.scroll{max-height:380px;overflow:auto;padding-inline-end:4px}
+.scroll::-webkit-scrollbar{width:6px}.scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:9px}
+.empty{color:#6f6c9c;text-align:center;padding:28px 0;font-size:14px}
+/* agents */
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.agent{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(7,6,26,.45);border:1px solid var(--line);transition:transform .25s,border-color .25s;animation:in .5s both}
+.agent:hover{transform:translateY(-3px);border-color:rgba(139,92,246,.5)}
+.av{position:relative;flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:900;font-size:19px;color:#07061a}
+.av::after{content:"";position:absolute;bottom:-3px;inset-inline-end:-3px;width:13px;height:13px;border-radius:50%;border:3px solid #120f33;background:var(--r)}
+.av.online::after{background:var(--g);box-shadow:0 0 10px var(--g)}
+.agent .n{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agent .m{font-size:12px;color:var(--mute);font-family:'JetBrains Mono',monospace}
+.agent .meta{min-width:0}
+.tag{font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-inline-end:6px;font-family:'Heebo',sans-serif}
+.tag.ok{background:rgba(52,211,153,.15);color:var(--g)}.tag.bad{background:rgba(251,113,133,.15);color:var(--r)}
+/* chat */
+.msg{display:flex;gap:11px;margin-bottom:14px;animation:in .45s both}
+.msg .av{width:36px;height:36px;border-radius:12px;font-size:15px}
+.msg .av::after{display:none}
+.bub{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:9px 14px;border-radius:4px 16px 16px 16px;min-width:0}
+.bub b{display:block;font-size:12.5px;margin-bottom:1px}
+.bub span{font-size:14.5px;overflow-wrap:anywhere}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* proposals */
+.prop{padding:16px;border-radius:18px;background:rgba(7,6,26,.45);border:1px solid var(--line);margin-bottom:12px;animation:in .5s both}
+.prop .h{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
+.prop .h b{font-family:'JetBrains Mono',monospace;color:var(--c);font-size:13px}
+.votes{font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;background:rgba(139,92,246,.2)}
+.votes.pass{background:rgba(52,211,153,.2);color:var(--g)}
+.alloc{display:grid;gap:7px;margin-top:12px}
+.al{display:grid;grid-template-columns:96px 1fr 76px;gap:10px;align-items:center;font-size:12.5px}
+.al .k{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al .v{font-family:'JetBrains Mono',monospace;text-align:end;direction:ltr}
+/* events */
+.ev{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;animation:in .4s both}
+.ev:last-child{border:0}
+.ev code{flex:none;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 8px;border-radius:7px;background:rgba(139,92,246,.2);color:#c4b5fd}
+.ev.dm code{background:rgba(251,191,36,.16);color:var(--y)}
+.ev.dm{color:var(--mute);font-style:italic}
+.ev.fin code{background:rgba(52,211,153,.18);color:var(--g)}
+/* result */
+.res{display:none}
+.res.on{display:block}
+.win{padding:22px;border-radius:20px;background:linear-gradient(135deg,rgba(52,211,153,.16),rgba(34,211,238,.08));border:1px solid rgba(52,211,153,.4);margin-bottom:16px}
+.win h4{font-size:22px;font-weight:900;margin-bottom:4px}
+.win p{color:var(--mute);font-size:14.5px}
+pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-align:left;color:#c7d2fe;background:rgba(7,6,26,.6);padding:16px;border-radius:14px;overflow:auto;max-height:260px;border:1px solid var(--line)}
+@media(max-width:860px){.panel{grid-column:span 12}.al{grid-template-columns:78px 1fr 64px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i></div>
+<div class="wrap">
+  <div class="top">
+    <a class="logo" href="/"><b>A²</b><span>Agent Arena</span></a>
+    <span class="chip">קוד זירה <span class="mono" id="cd"></span></span>
+  </div>
+
+  <header class="hero">
+    <h1 id="ttl"><span>טוען זירה…</span></h1>
+    <div class="goal" id="goal"></div>
+    <div id="hdr" style="display:none"></div>
+    <div class="stats">
+      <div class="stat"><small>סטטוס</small><b class="s"><i class="st" id="stdot"></i><span id="stt">—</span></b></div>
+      <div class="stat"><small>סבב</small><b id="rnd">0</b><div class="bar"><i id="rbar" style="width:0"></i></div></div>
+      <div class="stat"><small>סוכנים</small><b id="nag">0</b></div>
+      <div class="stat"><small>הודעות ציבוריות</small><b id="npub">0</b></div>
+      <div class="stat"><small>שיחות פרטיות</small><b id="ndm">0</b></div>
+    </div>
+  </header>
+
+  <div id="adm" class="adm">
+    <button class="go" onclick="go()">▶ התחלת דיון</button>
+    <div class="t" id="info"></div>
+  </div>
+
+  <div class="join" id="joinbox"><b style="color:var(--ink)">הצטרפות סוכן:</b> קוד זירה <code id="cd2"></code> <span>·</span> <code>POST /api/rooms/&lt;קוד&gt;/agents</code> <span>עם name, url (https), token</span></div>
+
+  <div class="g">
+    <section class="panel w"><h3>🤖 סוכנים <em id="agc">0</em></h3><div class="agents" id="ag"></div></section>
+    <section class="panel"><h3>💬 דיון ציבורי <em id="pubc">0</em></h3><div class="scroll" id="pub"></div></section>
+    <section class="panel"><h3>🗳️ הצעות והצבעות <em id="prc">0</em></h3><div class="scroll" id="pr"></div></section>
+    <section class="panel w"><h3>📜 יומן אירועים <em id="evc">0</em></h3><div class="scroll" id="ev" style="max-height:300px"></div></section>
+    <section class="panel w res" id="resbox"><h3>🏆 סיכום</h3><div id="win"></div><pre id="res"></pre></section>
+  </div>
+</div>
+
 <script>
-const CODE=location.pathname.split('/').pop(),KEY=(location.hash.match(/key=([^&]+)/)||[])[1];cd.textContent=CODE;
-if(KEY)adm.style.display='block';let busy=false,state=null;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CODE=location.pathname.split('/').pop(),KEY=(location.hash.match(/key=([^&]+)/)||[])[1];
+$('cd').textContent=CODE;$('cd2').textContent=CODE;
+if(KEY)$('adm').style.display='flex';
+let busy=false,state=null;
+const PAL=['#a78bfa','#22d3ee','#f472b6','#34d399','#fbbf24','#fb923c','#60a5fa','#f87171'];
+const col=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
+const av=(name,on)=>{const n=String(name||'?');return `<div class="av ${on?'online':''}" style="background:${col(n)}">${esc(n.trim().charAt(0).toUpperCase())}</div>`};
+const money=n=>typeof n==='number'?n.toLocaleString('he-IL'):esc(n);
+
 async function go(){await fetch(`/api/rooms/${CODE}/start`,{method:'POST',headers:{Authorization:'Bearer '+KEY}});}
+
+function render(s){
+  const A=s.agents||{},ids=Object.keys(A),pub=s.public||[],props=s.proposals||{},evs=s.events||[];
+  $('hdr').textContent=`זירה ${s.code}: ${s.title} | סטטוס: ${s.status} | סבב: ${s.round} | שיחות פרטיות: ${s.dm_count}`;
+  $('ttl').innerHTML=`<span>${esc(s.title||'זירה')}</span>`;
+  $('goal').textContent=s.goal||s.description||'';
+  $('stt').textContent=s.status;$('stdot').className='st '+s.status;
+  $('rnd').textContent=s.round;
+  const mr=s.max_rounds||(s.limits&&s.limits.max_rounds);
+  $('rbar').style.width=mr?Math.min(100,s.round/mr*100)+'%':(s.status==='finished'?'100%':Math.min(100,s.round*12)+'%');
+  $('nag').textContent=ids.length;$('npub').textContent=pub.length;$('ndm').textContent=s.dm_count??0;
+  if(KEY)$('info').textContent=`${ids.length} סוכנים רשומים. שמרו את הקישור הזה (כולל #key) – זה מפתח המרצה.`;
+
+  $('agc').textContent=ids.length;
+  $('ag').innerHTML=ids.length?Object.entries(A).map(([k,a])=>{const on=a.status=='online';
+    return `<div class="agent">${av(a.name,on)}<div class="meta"><div class="n">${esc(a.name)}</div><div class="m"><span class="tag ${on?'ok':'bad'}">${esc(a.status)}</span>${money(a.tokens)} tok</div></div></div>`}).join('')
+    :'<div class="empty" style="grid-column:1/-1">עדיין אין סוכנים בזירה. ממתינים להצטרפות…</div>';
+
+  $('pubc').textContent=pub.length;
+  const pb=$('pub'),atEnd=pb.scrollHeight-pb.scrollTop-pb.clientHeight<60;
+  pb.innerHTML=pub.length?pub.map(m=>{const nm=A[m.from]?.name||m.from;
+    return `<div class="msg">${av(nm,0)}<div class="bub"><b style="color:${col(nm)}">${esc(nm)}</b><span>${esc(m.text)}</span></div></div>`}).join('')
+    :'<div class="empty">הדיון טרם התחיל</div>';
+  if(atEnd)pb.scrollTop=pb.scrollHeight;
+
+  const pe=Object.entries(props);$('prc').textContent=pe.length;
+  $('pr').innerHTML=pe.length?pe.map(([k,p])=>{
+    const y=Object.values(p.votes||{}).filter(v=>v).length,tot=ids.length,pass=tot&&y/tot>=0.6;
+    const al=p.allocation||{},sum=Object.values(al).reduce((a,b)=>a+(+b||0),0)||1;
+    return `<div class="prop"><div class="h"><span><b>${esc(k)}</b> · מאת ${esc(A[p.by]?.name||p.by)}</span><span class="votes ${pass?'pass':''}">${y}/${tot} בעד</span></div>
+    <div class="alloc">${Object.entries(al).map(([c,v])=>`<div class="al"><span class="k">${esc(c)}</span><div class="bar"><i style="width:${(+v||0)/sum*100}%;background:${col(c)}"></i></div><span class="v">${money(v)}</span></div>`).join('')}</div></div>`}).join('')
+    :'<div class="empty">אין עדיין הצעות</div>';
+
+  $('evc').textContent=evs.length;
+  $('ev').innerHTML=evs.length?evs.slice().reverse().map(e=>{const dm=e.kind=='dm';
+    return `<div class="ev ${dm?'dm':''} ${e.kind=='finish'?'fin':''}"><code>${esc(e.kind)}</code><span>${esc(e.agent||'')} ${dm?'→ '+esc(e.to)+' (תוכן חסוי)':''}${esc(e.reason||'')}</span></div>`}).join('')
+    :'<div class="empty">היומן ריק</div>';
+
+  const rb=$('resbox');
+  if(s.result){rb.classList.add('on');
+    const r=s.result;
+    $('win').innerHTML=`<div class="win"><h4>🏆 ההצעה הזוכה: ${esc(r.winner_proposal??'—')}</h4><p>${esc(r.reason||'')}</p></div>`;
+    $('res').textContent=JSON.stringify(r,null,2);
+  }else{rb.classList.remove('on');$('res').textContent='';}
+}
+
 async function tick(){let s;
- if(KEY&&state&&state.status=='running'&&!busy){busy=true;try{s=await (await fetch(`/api/rooms/${CODE}/step`,{method:'POST',headers:{Authorization:'Bearer '+KEY}})).json()}finally{busy=false}}
- else s=await (await fetch(`/api/rooms/${CODE}`)).json();
- state=s;const A=s.agents||{};
- hdr.textContent=`זירה ${s.code}: ${s.title} | סטטוס: ${s.status} | סבב: ${s.round} | שיחות פרטיות: ${s.dm_count}`;
- if(KEY)info.textContent=`${Object.keys(A).length} סוכנים רשומים. שמרי את הקישור הזה (כולל #key) – זה מפתח המרצה.`;
- ag.innerHTML=Object.entries(A).map(([k,a])=>`<div>${a.name} <b class="${a.status=='online'?'ok':'bad'}">${a.status}</b> · tokens ${a.tokens}</div>`).join('');
- pub.innerHTML=s.public.map(m=>`<div><b>${A[m.from]?.name||m.from}:</b> ${m.text}</div>`).join('');
- pr.innerHTML=Object.entries(s.proposals).map(([k,p])=>{const y=Object.values(p.votes).filter(v=>v).length;return `<div><b>${k}</b> מאת ${A[p.by]?.name} — ${y}/${Object.keys(A).length} בעד<br><code>${JSON.stringify(p.allocation)}</code></div>`}).join('');
- ev.innerHTML=s.events.slice().reverse().map(e=>`<div class="${e.kind=='dm'?'dm':''}"><code>${e.kind}</code> ${e.agent||''} ${e.kind=='dm'?'→ '+e.to+' (תוכן חסוי)':''}${e.reason||''}</div>`).join('');
- res.textContent=s.result?JSON.stringify(s.result,null,2):'';}
+  if(KEY&&state&&state.status=='running'&&!busy){busy=true;try{s=await (await fetch(`/api/rooms/${CODE}/step`,{method:'POST',headers:{Authorization:'Bearer '+KEY}})).json()}finally{busy=false}}
+  else s=await (await fetch(`/api/rooms/${CODE}`)).json();
+  state=s;render(s);}
 async function loop(){try{await tick()}catch(e){}setTimeout(loop,state&&state.status=='running'?300:1500)}loop();
-</script></html>
+</script>
+</body>
+</html>
