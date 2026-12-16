@@ -12,6 +12,8 @@
 | `docs/05-student-requirements.md` | מסמך דרישות לסטודנטיות |
 | `docs/06-rubric-and-milestones.md` | מחוון ציונים ואבני דרך |
 | `docs/07-dashboard.md` | ממשקים ודשבורד |
+| `DEPLOY.md` | **פריסה ל-Vercel + Supabase, זירה לכל קבוצה** |
+| `api/`, `vercel.json`, `supabase/` | קבצי פריסה |
 | `orchestrator/` | MVP של המערכת המרכזית (FastAPI) |
 | `agent/` | סוכן ייחוס (A2A server + Policy Guard + LLM אופציונלי) |
 | `scenarios/` | תרחישים בפורמט JSON (נושא חדש = קובץ חדש, בלי שינוי קוד) |
@@ -19,13 +21,15 @@
 ## הרצה מהירה
 ```bash
 pip install -r requirements.txt
-PYTHONPATH=. python scripts/demo.py        # 4 סוכני דמה, מדפיס תוצאה
-KEEP=1 PYTHONPATH=. python scripts/demo.py # משאיר דשבורד ב-http://localhost:8000
+PYTHONPATH=. python scripts/demo.py        # יוצר זירה, 4 סוכני דמה, מדפיס תוצאה
+KEEP=1 PYTHONPATH=. python scripts/demo.py # משאיר דשבורד ב-http://localhost:8000/room/<קוד>
 PYTHONPATH=. pytest -q tests
 ```
 סוכן הייחוס עובד בלי מפתח LLM (מוח היוריסטי). עם `ANTHROPIC_API_KEY` הוא עובר למוח LLM, ובכל מקרה ה-Policy Guard אוכף קווים אדומים בקוד.
 
 ## מה כבר ב-MVP
+- **כמה זירות במקביל**: כל קבוצה מקבלת קוד זירה (6 תווים) ומפתח מרצה נפרד
+- ריצה ללא תהליך רקע (מתאים ל-Vercel): כל קריאת `/step` מבצעת תור סוכן אחד, המצב נשמר ב-Supabase
 - תרחיש דינמי מ-JSON (סכימת שדות ההגדרה של הסוכן, חוקים, מגבלות, תנאי סיום)
 - סבבים לפי תורות, timeout לסוכן, ספירת כשלים וסימון סוכן "מת"
 - אכיפה בקוד: פעולות מותרות, סכום ההצעה = התקציב, מגבלת הודעות לתור, הצבעות

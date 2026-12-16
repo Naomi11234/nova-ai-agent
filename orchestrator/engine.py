@@ -2,21 +2,30 @@
 import asyncio, json, time, uuid
 import httpx
 
-class Arena:
-    def __init__(self, scenario):
-        self.s = scenario
-        self.agents = {}          # id -> {name,url,token,failures,status,goals}
-        self.events = []          # event log (also feeds dashboard + replay)
-        self.public = []          # public messages
-        self.dms = []             # private messages (content visible only to the pair)
-        self.proposals = {}       # pid -> {by, alloc, votes}
-        self.status = "lobby"
-        self.round = 0
-        self.result = None
-        self.started_at = None
+import secrets, string
 
+def new_room(scenario):
+    alpha = string.ascii_uppercase + string.digits
+    return {"code": "".join(secrets.choice(alpha) for _ in range(6)), "admin_key": secrets.token_urlsafe(12),
+            "scenario": scenario, "agents": {}, "events": [], "public": [], "dms": [], "proposals": {},
+            "status": "lobby", "round": 0, "cursor": 0, "inbox": {}, "result": None, "lock_until": 0, "created": time.time()}
+
+class Arena:
+    """Wraps a serialisable room-state dict. One call to step() = one agent turn (serverless friendly)."""
+    def __init__(self, state):
+        self.st = state; self.s = state["scenario"]
+        for k in ("agents", "events", "public", "dms", "proposals", "status", "round", "result"):
+            pass
+    agents = property(lambda self: self.st["agents"])
+    events = property(lambda self: self.st["events"])
+    public = property(lambda self: self.st["public"])
+    dms = property(lambda self: self.st["dms"])
+    proposals = property(lambda self: self.st["proposals"])
+    status = property(lambda self: self.st["status"], lambda self, v: self.st.__setitem__("status", v))
+    round = property(lambda self: self.st["round"], lambda self, v: self.st.__setitem__("round", v))
+    result = property(lambda self: self.st["result"])
     def log(self, kind, **data):
-        self.events.append({"t": round(time.time(), 2), "kind": kind, **data})
+        self.st["events"].append({"t": round(time.time(), 2), "kind": kind, **data})
 
     def register(self, name, url, token="", goals=None):
         aid = f"a{len(self.agents)+1}"
@@ -97,31 +106,36 @@ class Arena:
                 return part["data"].get("actions", [])
         return []
 
-    async def run(self):
-        self.status, self.started_at = "running", time.time()
-        self.log("start")
-        inbox, lim = {}, self.s["limits"]
+    async def step(self):
+        """Execute exactly one agent turn, then advance cursor / round / end-conditions."""
+        st, lim = self.st, self.s["limits"]
+        if st["status"] != "running":
+            return
+        ids = list(self.agents)
+        if st["round"] == 0:
+            st["round"], st["cursor"] = 1, 0; self.log("round", n=1)
+        if st["cursor"] >= len(ids):
+            st["round"] += 1; st["cursor"] = 0
+            if st["round"] > lim["max_rounds"]:
+                return self.finish(*self.resolve_timeout())
+            self.log("round", n=st["round"])
+        aid = ids[st["cursor"]]; st["cursor"] += 1
+        a = self.agents[aid]
+        if a["status"] == "dead":
+            return
         async with httpx.AsyncClient() as client:
-            for self.round in range(1, lim["max_rounds"] + 1):
-                self.log("round", n=self.round)
-                for aid, a in self.agents.items():
-                    if a["status"] == "dead":
-                        continue
-                    try:
-                        acts = await self.call_agent(client, aid, self.view_for(aid, inbox))
-                        a["status"], a["failures"] = "online", 0
-                    except Exception as e:
-                        a["failures"] += 1
-                        a["status"] = "dead" if a["failures"] > lim["max_failures"] else "unresponsive"
-                        self.log("agent_error", agent=aid, error=type(e).__name__)
-                        continue
-                    for act in acts[: lim["max_messages_per_turn"]]:   # anti-runaway
-                        self.apply(aid, act, inbox)
-                    pid, why = self.check_end()
-                    if pid:
-                        return self.finish(pid, why)
-        pid, why = self.resolve_timeout()
-        return self.finish(pid, why)
+            try:
+                acts = await self.call_agent(client, aid, self.view_for(aid, st["inbox"]))
+                a["status"], a["failures"] = "online", 0
+            except Exception as e:
+                a["failures"] += 1
+                a["status"] = "dead" if a["failures"] > lim["max_failures"] else "unresponsive"
+                return self.log("agent_error", agent=aid, error=type(e).__name__)
+        for act in acts[: lim["max_messages_per_turn"]]:     # anti-runaway
+            self.apply(aid, act, st["inbox"])
+        pid, why = self.check_end()
+        if pid:
+            self.finish(pid, why)
 
     def finish(self, pid, why):
         self.status = "finished"
@@ -134,7 +148,7 @@ class Arena:
                 u = sum(g["priorities"].get(c, 0) / tot * (alloc[c] / self.s["total_budget"]) for c in alloc)
                 ok = all(alloc[c] >= v for c, v in g.get("minimums", {}).items())
                 scores[aid] = {"name": a["name"], "utility": round(u, 3), "red_lines_respected": ok, "tokens": a["tokens"]}
-        self.result = {"winner_proposal": pid, "reason": why, "allocation": alloc,
+        self.st["result"] = {"winner_proposal": pid, "reason": why, "allocation": alloc,
                        "votes": self.proposals[pid]["votes"] if pid else {}, "scores": scores, "rounds": self.round}
         self.log("finish", **self.result)
         return self.result

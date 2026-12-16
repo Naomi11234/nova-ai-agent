@@ -1,6 +1,6 @@
-"""Run orchestrator + 4 dummy agents locally and print the result."""
-import asyncio, threading, time, httpx, uvicorn, os
-os.environ["ARENA_ADMIN_TOKEN"] = "admin"
+"""Local demo: create a room, register 4 dummy agents, drive the room like the dashboard does."""
+import threading, time, httpx, uvicorn, os, json
+os.environ.update(ARENA_ADMIN_TOKEN="admin", ARENA_ALLOW_HTTP="1")
 from orchestrator.app import app as orch
 from agent.agent import build_agent
 
@@ -15,12 +15,15 @@ def serve(app, port): threading.Thread(target=uvicorn.Server(uvicorn.Config(app,
 serve(orch, 8000)
 for i, (n, c) in enumerate(CFG.items()): serve(build_agent({**c, "offline": True}, n, token=f"t-{n}"), 9001 + i)
 time.sleep(1.5)
+B = "http://localhost:8000"
+room = httpx.post(f"{B}/api/rooms", headers={"Authorization": "Bearer admin"}).json()
+code, H = room["code"], {"Authorization": f"Bearer {room['admin_key']}"}
+print("room code:", code)
 for i, (n, c) in enumerate(CFG.items()):
-    httpx.post("http://localhost:8000/api/agents", json={"name": n, "url": f"http://localhost:{9001+i}", "token": f"t-{n}", "goals": c})
-httpx.post("http://localhost:8000/api/start", headers={"Authorization": "Bearer admin"})
+    httpx.post(f"{B}/api/rooms/{code}/agents", json={"name": n, "url": f"http://localhost:{9001+i}", "token": f"t-{n}", "goals": c})
+httpx.post(f"{B}/api/rooms/{code}/start", headers=H)
 while True:
-    s = httpx.get("http://localhost:8000/api/state").json()
+    s = httpx.post(f"{B}/api/rooms/{code}/step", headers=H, timeout=60).json()
     if s["status"] == "finished": break
-    time.sleep(0.5)
-import json; print(json.dumps(s["result"], ensure_ascii=False, indent=2))
-if os.environ.get("KEEP"): input("dashboard on http://localhost:8000 - Enter to quit")
+print(json.dumps(s["result"], ensure_ascii=False, indent=2))
+if os.environ.get("KEEP"): input(f"dashboard: {B}/room/{code} - Enter to quit")
