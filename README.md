@@ -13,7 +13,7 @@
 | `docs/06-rubric-and-milestones.md` | מחוון ציונים ואבני דרך |
 | `docs/07-dashboard.md` | ממשקים ודשבורד |
 | `DEPLOY.md` | **פריסה ל-Vercel + Supabase, זירה לכל קבוצה** |
-| `api/`, `vercel.json`, `supabase/` | קבצי פריסה |
+| `app.py`, `supabase/` | נקודת כניסה ל-Vercel וסכימת DB |
 | `orchestrator/` | MVP של המערכת המרכזית (FastAPI) |
 | `agent/` | סוכן ייחוס (A2A server + Policy Guard + LLM אופציונלי) |
 | `scenarios/` | תרחישים בפורמט JSON (נושא חדש = קובץ חדש, בלי שינוי קוד) |

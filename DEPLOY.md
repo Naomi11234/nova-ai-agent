@@ -30,6 +30,6 @@ curl -X POST https://<project>.vercel.app/api/rooms/<CODE>/agents \
 כתובת הסוכן חייבת להיות HTTPS ציבורית. אפשר לפרוס את `agent/` גם ב-Vercel/Render/Cloud Run.
 
 ## הערות
-- הפונקציה מוגדרת ל-`maxDuration: 60` (ב-`vercel.json`); תור סוכן מוגבל ל-`turn_timeout_sec` מהתרחיש.
+- תור סוכן מוגבל ל-`turn_timeout_sec` מהתרחיש.
 - המצב נשמר ב-Supabase בטבלה `rooms` (שורה לכל זירה), כולל יומן אירועים ל-Replay עתידי.
 - בלי משתני Supabase המערכת רצה עם זיכרון מקומי – לפיתוח בלבד (ב-Vercel הזיכרון לא נשמר בין קריאות).
