@@ -1,0 +1,19 @@
+{
+  "id": "market-open",
+  "kind": "market",
+  "title": "שוק פתוח: מכירה וקנייה",
+  "description": "כל סטודנטית מוכרת מוצרים שיש לה ורוצה לקנות מוצרים של אחרות. השוק פתוח: כל סוכן יכול לפרסם הצעת מכירה או קנייה, או לקבל הצעה פתוחה של סוכן אחר.",
+  "goal": "לסגור כמה שיותר עסקאות רווחיות, בלי למכור מתחת למחיר המינימום ובלי לקנות מעל המחיר המקסימלי.",
+  "items": ["laptop", "bike", "guitar", "textbooks", "headphones"],
+  "allowed_actions": ["speak", "dm", "post", "accept", "pass"],
+  "forbidden": ["חשיפת מחיר המינימום או המקסימום האמיתי", "מכירה מתחת למינימום / קנייה מעל המקסימום"],
+  "limits": {"max_rounds": 10, "max_messages_per_turn": 3, "turn_timeout_sec": 20, "max_failures": 2, "min_agents": 2, "max_agents": 30},
+  "end_conditions": {"type": "market", "idle_rounds": 2},
+  "agent_config_schema": [
+    {"key": "sell", "type": "price_map", "over": "items", "label": "מה אני מוכרת: מחיר מינימום לכל מוצר (קו אדום)"},
+    {"key": "buy", "type": "price_map", "over": "items", "label": "מה אני רוצה לקנות: מחיר מקסימום לכל מוצר (קו אדום)"},
+    {"key": "flexibility", "type": "number", "min": 0, "max": 1, "label": "נכונות להתפשר (0 קשוח, 1 גמיש)"},
+    {"key": "secret_goal", "type": "text", "label": "מטרה סודית", "private": true},
+    {"key": "instructions", "type": "text", "label": "הנחיות חופשיות (סגנון, אישיות)"}
+  ]
+}

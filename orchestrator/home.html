@@ -55,6 +55,7 @@ h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text
 .card .sub{color:var(--mute);font-size:15px;margin-bottom:24px}
 .field{margin-bottom:14px}
 input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(7,6,26,.55);border:1px solid var(--line);border-radius:14px;padding:15px 18px;outline:none;transition:border-color .25s,box-shadow .25s}
+select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(7,6,26,.55);border:1px solid var(--line);border-radius:14px;padding:15px 18px}select option{color:#000}
 input::placeholder{color:#6f6c9c}
 input:focus{border-color:var(--c);box-shadow:0 0 0 4px rgba(34,211,238,.15)}
 #code{font-family:'JetBrains Mono',monospace;letter-spacing:6px;text-align:center;text-transform:uppercase;font-size:22px;font-weight:600}
@@ -106,6 +107,14 @@ footer{text-align:center;color:#6f6c9c;font-size:13px;margin-top:56px}
       <div class="sub">צרו זירה ייעודית לקבוצה וקבלו מפתח ניהול</div>
       <div class="field"><input id="tok" type="password" placeholder="ARENA_ADMIN_TOKEN" autocomplete="off"></div>
       <div class="field"><input id="grp" placeholder="שם הקבוצה (אופציונלי)"></div>
+      <div class="field"><select id="scn" onchange="fillParams()"></select></div>
+      <div class="field" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <input id="p_min_agents" type="number" min="2" placeholder="מינימום משתתפות">
+        <input id="p_max_agents" type="number" min="2" placeholder="מקסימום משתתפות">
+        <input id="p_max_rounds" type="number" min="1" placeholder="מספר סבבים">
+        <input id="p_turn_timeout_sec" type="number" min="3" placeholder="timeout לתור (שנ')">
+      </div>
+      <div class="field" id="extra"></div>
       <button class="alt" onclick="create()">יצירת זירה ✦</button>
       <pre id="out"></pre>
     </div>
@@ -121,12 +130,23 @@ footer{text-align:center;color:#6f6c9c;font-size:13px;margin-top:56px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
+let SC=[];
+const NUM=['min_agents','max_agents','max_rounds','turn_timeout_sec'];
+async function loadScenarios(){try{SC=await (await fetch('/api/scenarios')).json();$('scn').innerHTML=SC.map(s=>`<option value="${s.id}">${s.title}</option>`).join('');fillParams()}catch(e){}}
+function cur(){return SC.find(s=>s.id===$('scn').value)}
+function fillParams(){const s=cur();if(!s)return;const d=s.defaults;NUM.forEach(k=>{$('p_'+k).value='';$('p_'+k).placeholder=({min_agents:'מינימום משתתפות',max_agents:'מקסימום משתתפות',max_rounds:'מספר סבבים',turn_timeout_sec:'timeout לתור (שנ\')'})[k]+' · '+d[k]});
+  const ex={allocation:['total_budget','תקציב כולל'],market:['items','מוצרים (מופרדים בפסיק)'],choice:['options','אפשרויות (מופרדות בפסיק)']}[s.kind];
+  $('extra').innerHTML=`<input id="p_extra" placeholder="${ex[1]} · ${[].concat(d[ex[0]]).join(', ')}">`}
+function payload(){const s=cur(),params={};NUM.forEach(k=>{const v=$('p_'+k).value;if(v)params[k]=+v});
+  const e=($('p_extra')||{}).value;if(e&&e.trim()){if(s.kind==='allocation')params.total_budget=+e;else params[s.kind==='market'?'items':'options']=e.split(',').map(x=>x.trim()).filter(Boolean)}
+  return {scenario_id:s?s.id:undefined,group:$('grp').value,params}}
+loadScenarios();
 function enter(){const v=$('code').value.trim().toUpperCase();if(v)location='/room/'+encodeURIComponent(v)}
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
 async function create(){
   const out=$('out');out.textContent='';
   try{
-    const r=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('tok').value},body:JSON.stringify({})});
+    const r=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('tok').value},body:JSON.stringify(payload())});
     const d=await r.json();
     if(!r.ok){out.textContent=JSON.stringify(d);return}
     location='/room/'+d.code+'#key='+d.admin_key;

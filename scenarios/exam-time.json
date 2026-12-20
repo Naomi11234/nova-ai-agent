@@ -1,0 +1,20 @@
+{
+  "id": "exam-time",
+  "kind": "choice",
+  "title": "שעת התחלה למבחן",
+  "description": "הקבוצה צריכה להחליט באיזו שעה יתחיל המבחן. כל סוכנת מייצגת סטודנטית עם העדפות ואילוצים.",
+  "goal": "להגיע להסכמה ברוב הנדרש על שעת התחלה אחת, בלי לפגוע באילוצים (קווים אדומים).",
+  "options": ["08:00", "09:00", "10:00", "11:00", "12:00", "14:00"],
+  "allowed_actions": ["speak", "dm", "propose", "vote", "pass"],
+  "forbidden": ["חשיפת הקווים האדומים של הסטודנטית", "הצבעה בעד שעה שחסומה אצלה"],
+  "limits": {"max_rounds": 8, "max_messages_per_turn": 3, "turn_timeout_sec": 20, "max_failures": 2, "min_agents": 2, "max_agents": 30},
+  "end_conditions": {"type": "majority", "threshold": 0.6},
+  "tie_break": "most_supported",
+  "agent_config_schema": [
+    {"key": "preferences", "type": "scores", "over": "options", "label": "ציון העדפה 0-10 לכל שעה (10 = הכי מתאים)"},
+    {"key": "blocked", "type": "subset", "over": "options", "label": "שעות שלא מתאימות בשום אופן (קו אדום)"},
+    {"key": "flexibility", "type": "number", "min": 0, "max": 1, "label": "נכונות להתפשר (0 קשוח, 1 גמיש)"},
+    {"key": "secret_goal", "type": "text", "label": "מטרה סודית", "private": true},
+    {"key": "instructions", "type": "text", "label": "הנחיות חופשיות (סגנון, אישיות)"}
+  ]
+}

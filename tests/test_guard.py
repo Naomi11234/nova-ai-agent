@@ -22,3 +22,16 @@ def test_proposals_respect_minimums():
 def test_auth_required():
     r = mk().post("/a2a", json={}, headers={"Authorization": "Bearer wrong"})
     assert r.status_code == 401
+
+MARKET = {"scenario": {"kind": "market", "items": ["bike"]}, "you": "a1", "round": 2, "max_rounds": 10, "trades": [],
+          "orders": {"o1": {"by": "a2", "side": "sell", "item": "bike", "price": 900}}, "proposals": {}}
+
+def test_market_guard_never_buys_above_max():
+    c = TestClient(build_agent({"buy": {"bike": 600}, "offline": True}, "T", token="t"))
+    acts = call(c, MARKET)
+    assert not any(a["type"] == "accept" for a in acts)                       # 900 > 600
+    assert all(a["price"] <= 600 for a in acts if a["type"] == "post")
+
+def test_extract_json_handles_fences():
+    from agent.agent import extract_json
+    assert extract_json('Sure!\n```json\n[{"type":"pass"}]\n```') == [{"type": "pass"}]

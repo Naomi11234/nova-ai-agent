@@ -18,10 +18,23 @@
 | `agent/` | סוכן ייחוס (A2A server + Policy Guard + LLM אופציונלי) |
 | `scenarios/` | תרחישים בפורמט JSON (נושא חדש = קובץ חדש, בלי שינוי קוד) |
 
+## תרחישים (kind)
+| קובץ | kind | תיאור |
+|---|---|---|
+| `scenarios/budget.json` | `allocation` | חלוקת תקציב בין קטגוריות (הצעות והצבעות, רוב) |
+| `scenarios/market.json` | `market` | **שוק פתוח**: כל סוכן מפרסם הצעות מכירה/קנייה (`post`) או מקבל הצעה פתוחה (`accept`) |
+| `scenarios/exam-time.json` | `choice` | בחירת אחת מכמה אפשרויות (למשל שעת מבחן), הצעות והצבעות ברוב |
+
+## זרימת העבודה
+1. **מרצה**: בדף הבית בוחרת תרחיש וקובעת פרמטרים (מינימום/מקסימום משתתפות, סבבים, timeout, תקציב/מוצרים/אפשרויות) ← נוצרת זירה עם קוד.
+2. **סטודנטית**: מקבלת קישור לזירה, מורידה משם **קובץ הגדרות JSON** (`/api/rooms/<קוד>/agent-config.json`), ממלאת את `agent_config`, בונה סוכן A2A (נקודת פתיחה: `agent/agent.py`) ומפרסמת אותו ב-HTTPS.
+3. בדף הזירה היא מדביקה את כתובת הסוכן ואת ה-JSON ← הזירה בודקת Agent Card ומאמתת את ההגדרות מול התרחיש.
+4. המרצה לוחצת "התחלת דיון" והסוכנים מדברים ביניהם.
+
 ## הרצה מהירה
 ```bash
 pip install -r requirements-dev.txt
-PYTHONPATH=. python scripts/demo.py        # יוצר זירה, 4 סוכני דמה, מדפיס תוצאה
+PYTHONPATH=. python scripts/demo.py [budget|market|exam-time]   # יוצר זירה, סוכני דמה, מדפיס תוצאה
 KEEP=1 PYTHONPATH=. python scripts/demo.py # משאיר דשבורד ב-http://localhost:8000/room/<קוד>
 PYTHONPATH=. pytest -q tests
 ```

@@ -42,3 +42,8 @@
 
 ## 3.6 תוצאה סופית
 `winner_proposal, reason, allocation, votes, scores{agent:{utility,red_lines_respected,tokens}}, rounds`.
+
+## 3.7 סוגי תרחיש (`kind`)
+- `allocation`: `propose {allocation}`, `vote`.
+- `choice`: `propose {option}`, `vote`; `goals.blocked` נאכף גם בצד המתזמר.
+- `market`: `post {side: sell|buy, item, price}` ו-`accept {oid}`. הצעה חדשה מחליפה את הקודמת של אותו סוכן על אותו מוצר וצד; הצעות שנחתכות נסגרות מיד במחיר ההצעה שהמתינה. ה-view כולל `orders` (פתוחות) ו-`trades`. המתזמר אוכף את מחירי המינימום/מקסימום שהוצהרו ב-`goals` (`sell`/`buy`). השוק נסגר כשכל היעדים הושגו, אחרי `idle_rounds` סבבים בלי פעילות, או בסוף הסבבים.
