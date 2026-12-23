@@ -7,7 +7,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from .engine import Arena, new_room
 from .store import make_store
-from .validation import build_scenario, public_goals, validate_goals, template_value
+from .validation import build_scenario, public_goals, validate_goals
 
 ROOT = pathlib.Path(__file__).parent
 MARKET = json.loads((ROOT.parent / "scenarios" / "market.json").read_text())      # the only scenario of this arena
@@ -107,13 +107,13 @@ async def step(code: str, authorization: str = Header("")):
     st = current(await load(code)); room_admin(st, authorization)
     if st["status"] != "running": return public_view(st)
     if time.time() < st["lock_until"]: return public_view(st)        # another step in flight
-    st["lock_until"] = time.time() + 30; await store.save(st["code"], st)
+    st["lock_until"] = time.time() + st["scenario"]["limits"]["turn_timeout_sec"] + 10; await store.save(st["code"], st)
     await Arena(st).step()
     st["lock_until"] = 0; await store.save(st["code"], st)
     return public_view(st)
 
 
-# ---- student: config file + agent connectivity ----
+# ---- student: protocol spec + agent connectivity ----
 def _private_host(url):
     host = urllib.parse.urlparse(url).hostname or ""
     if host in ("localhost", "") or host.endswith(".local") or host.endswith(".internal"): return True
@@ -144,21 +144,20 @@ ACTIONS = [
     {"type": "accept", "oid": "o1", "rule": "take another agent's open order at its price; skip orders with blocked=true"},
     {"type": "speak", "text": "..."}, {"type": "dm", "to": "a2", "text": "..."}, {"type": "pass"}]
 
-@app.get("/api/rooms/{code}/agent-config.json")
-async def agent_config(code: str, request: Request):
+@app.get("/api/rooms/{code}/agent-spec.json")
+async def agent_spec(code: str, request: Request):
     st = current(await load(code)); s = st["scenario"]
     base = str(request.base_url).rstrip("/")
-    cfg = {f["key"]: template_value(f) for f in s["agent_config_schema"]}
     doc = {
-        "_readme": "מלאי את agent_config ושמרי אותו בסוכן שלך: מה הוא מוכר, מחיר הפתיחה, עד כמה מותר לרדת ומתי, ועד כמה לשלם על מוצר של אחרת. הזירה מקבלת רק את שדות scope=arena; כל השאר נשאר בסוכן. בני סוכן A2A שפועל לפיו, פרסי אותו ב-HTTPS, ואז הדביקי את ה-URL בדף הזירה (או שלחי POST ל-register).",
+        "_readme": "מפרט החיבור לזירה. בכל תור הסוכן מקבל את כל ההצעות הפתוחות של האחרים (view.orders), מחליט לפי ההגדרות שלך, ומפרסם מחיר חדש, קונה או מוותר על התור. איך הוא מחליט זה באחריותך: כללים, מודל שפה או אישור אנושי.",
         "arena": {"code": st["code"], "group": st.get("group", ""), "room_page": f"{base}/room/{st['code']}",
                   "register": {"method": "POST", "url": f"{base}/api/rooms/{st['code']}/agents",
                                "body": {"name": "<שם הסוכן>", "url": "https://<agent>", "token": "<bearer token של הסוכן>", "goals": {"sell_item": "<שם המוצר>", "sell_description": "<תיאור>"}}}},
         "scenario": {k: s[k] for k in ("title", "description", "goal", "kind", "forbidden", "limits", "end_conditions") if k in s},
-        "agent_config_fields": s.get("agent_config_schema", []),
-        "agent_config": cfg,
+        "product_fields": s["product_fields"],
         "protocol": {"agent_card": "GET /.well-known/agent-card.json", "turn": "POST /a2a (JSON-RPC message/send, Authorization: Bearer <token>)",
                      "turn_input": "params.message.parts[kind=data].data = {type:'turn', view:{scenario, you, round, max_rounds, agents, catalog, you_sold, you_bought, orders, trades, public_messages, inbox}}",
+                     "look_anytime": f"GET {base}/api/rooms/{st['code']} (הצעות, מחירים ועסקאות, גם בין התורות)",
                      "reply": EXAMPLE_REPLY, "actions": ACTIONS},
     }
-    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="agent-config-{st["code"]}.json"'})
+    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="agent-spec-{st["code"]}.json"'})

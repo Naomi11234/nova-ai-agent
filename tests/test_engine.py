@@ -29,6 +29,13 @@ def test_price_update_replaces_the_offer_and_is_logged():
     a.apply("a1", {"type": "update_price", "price": 400}, {})                # already sold
     assert a.events[-1]["kind"] == "rejected"
 
+def test_every_agent_sees_the_others_current_offers():
+    a = arena("bike", "guitar", "lamp"); sell(a, "a1", 500); sell(a, "a2", 300)
+    a.apply("a1", {"type": "update_price", "price": 450}, {})
+    for k in a.agents:
+        seen = {(o["by"], o["item"], o["price"]) for o in a.view_for(k, {})["orders"].values()}
+        assert seen == {("a1", "bike", 450), ("a2", "guitar", 300)}
+
 def test_same_price_again_is_not_activity():
     a = arena("bike", "guitar"); sell(a, "a1", 500); n = a.st["activity"]
     sell(a, "a1", 500)
@@ -71,8 +78,8 @@ def test_room_api_and_private_limits_never_stored():
     assert c.post("/api/rooms", headers=H, json={"scenario_id": "budget"}).status_code == 400
     assert c.post("/api/rooms", headers=H, json={"params": {"max_rounds": 0}}).status_code == 400
     code = c.post("/api/rooms", headers=H, json={"params": {"max_agents": 2}}).json()["code"]; reg = f"/api/rooms/{code}/agents"
-    cfg = c.get(f"/api/rooms/{code}/agent-config.json").json()
-    assert set(cfg["agent_config"]) >= {"sell_item", "start_price", "min_price", "buy_max_price", "instructions"}
+    cfg = c.get(f"/api/rooms/{code}/agent-spec.json").json()
+    assert [f["key"] for f in cfg["product_fields"]] == ["sell_item", "sell_description"]
     j = lambda n, g: c.post(reg, json={"name": n, "url": "https://agent.example", "goals": g})
     assert j("A", {}).status_code == 400 and j("A", {"sell_item": ["x"]}).status_code == 400
     assert j("A", {"sell_item": "Red Bike", "min_price": 123456, "instructions": "SECRET"}).status_code == 200

@@ -1,0 +1,10 @@
+{
+  "sell_item": "אופניים",
+  "sell_description": "21 הילוכים",
+  "start_price": 800,
+  "min_price": 500,
+  "buy_max_price": 900,
+  "patience_rounds": 2,
+  "drop_step": 75,
+  "instructions": "תרדי במחיר רק אם אין קונים."
+}

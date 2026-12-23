@@ -1,4 +1,4 @@
-"""Market parameters (lecturer) and agent goals (student) validation."""
+"""Market parameters (lecturer) and product (student) validation."""
 import copy
 from fastapi import HTTPException
 
@@ -37,17 +37,16 @@ def item_key(name): return " ".join(str(name).split()).casefold()
 
 
 def public_goals(s, goals):
-    """Keep only what the arena may know (the product). Price limits and strategy belong to the agent and are never stored."""
+    """Keep only what the arena may know (the product). Everything else is the student's business and is never stored."""
     goals = goals if isinstance(goals, dict) else {}
-    keys = [f["key"] for f in s["agent_config_schema"] if f["scope"] == "arena"]
+    keys = [f["key"] for f in s["product_fields"]]
     return {k: " ".join(v.split()) if isinstance(v, str) else v for k in keys if (v := goals.get(k)) not in (None, "")}
 
 
 def validate_goals(s, goals, taken=()):
     """Return a list of human readable problems (empty = OK). ``taken`` = products already offered in the room."""
     errs = []
-    for f in s["agent_config_schema"]:
-        if f["scope"] != "arena": continue
+    for f in s["product_fields"]:
         v = goals.get(f["key"])
         if not v:
             if f.get("required"): errs.append(f"{f['key']}: שדה חובה ({f['label']})")
@@ -56,6 +55,3 @@ def validate_goals(s, goals, taken=()):
     if not errs and item_key(goals["sell_item"]) in {item_key(t) for t in taken}:
         errs.append(f"sell_item: '{goals['sell_item']}' כבר מוצע בזירה, בחרי שם אחר או מפורט יותר")
     return errs
-
-
-def template_value(f): return "" if f["type"] == "text" else None

@@ -2,7 +2,7 @@
   "id": "market-sell-one-buy-one",
   "kind": "market",
   "title": "שוק הסוכנים: מוכרים אחד, קונים אחד",
-  "description": "כל סטודנטית מביאה לשוק מוצר אחד. הסוכן שלה מציע אותו במחיר הפתיחה, ומעדכן את המחיר בזירה רק כשהוא מזהה צורך, עד למינימום שהיא קבעה לו. בנוסף הוא חייב לקנות מוצר אחד של סטודנטית אחרת.",
+  "description": "כל סטודנטית מביאה לשוק מוצר אחד. הסוכן שלה מציע אותו במחיר הפתיחה, רואה מה מציעים האחרים, ומפרסם מחיר מעודכן כשזה מתאים להגדרות שלה. בנוסף הוא חייב לקנות מוצר אחד של סטודנטית אחרת.",
   "goal": "למכור את המוצר שלך במחיר הגבוה ביותר, ולקנות מוצר אחד של סוכן אחר במחיר הנמוך ביותר.",
   "allowed_actions": [
     "speak",
@@ -28,14 +28,8 @@
     "type": "market",
     "idle_rounds": 3
   },
-  "agent_config_schema": [
-    {"key": "sell_item", "type": "text", "max": 60, "required": true, "scope": "arena", "label": "מה אני מוכרת (שם מוצר ייחודי בזירה)"},
-    {"key": "sell_description", "type": "text", "max": 200, "scope": "arena", "label": "תיאור קצר של המוצר (גלוי לכולן)"},
-    {"key": "start_price", "type": "price", "required": true, "scope": "agent", "label": "מחיר פתיחה: בכמה הסוכן מציע בהתחלה"},
-    {"key": "min_price", "type": "price", "required": true, "scope": "agent", "label": "מחיר מינימום: עד כמה מותר לסוכן לרדת"},
-    {"key": "buy_max_price", "type": "price", "required": true, "scope": "agent", "label": "תקציב קנייה: עד כמה מותר לשלם על מוצר של אחרת"},
-    {"key": "patience_rounds", "type": "number", "scope": "agent", "label": "כמה סבבים להמתין במחיר הנוכחי לפני שיורדים (ברירת מחדל 2)"},
-    {"key": "drop_step", "type": "price", "scope": "agent", "label": "בכמה לרדת בכל פעם (ברירת מחדל: רבע מהפער)"},
-    {"key": "instructions", "type": "text", "max": 1000, "scope": "agent", "label": "איך הסוכן צריך לעבוד: מתי להתגמש, מה לקנות, סגנון (לסוכן עם מודל שפה)"}
+  "product_fields": [
+    {"key": "sell_item", "type": "text", "max": 60, "required": true, "label": "מה אני מוכרת (שם מוצר ייחודי בזירה)"},
+    {"key": "sell_description", "type": "text", "max": 200, "label": "תיאור קצר של המוצר (גלוי לכולן)"}
   ]
 }

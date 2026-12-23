@@ -11,7 +11,7 @@
 ```
 
 ## 3.2 הגדרת תרחיש (נטען על ידי המרצה)
-ראו `scenarios/market.json`. `agent_config_schema` מגדיר את שדות ההגדרה של הסוכן. שדה עם `scope: "arena"` נשלח לזירה (`sell_item`, `sell_description`). שדה עם `scope: "agent"` נשאר בסוכן, והזירה אינה שומרת אותו גם אם נשלח (`start_price`, `min_price`, `buy_max_price`, `patience_rounds`, `drop_step`, `instructions`).
+ראו `scenarios/market.json`. הזירה מקבלת מהסטודנטית רק את `product_fields`: `sell_item` ו-`sell_description`. כל שדה אחר שנשלח לא נשמר. ההגדרות של הסוכן הן באחריות הסטודנטית (דוגמה: `agent/agent_config.example.json`).
 
 ## 3.3 בקשת תור (מתזמר → סוכן)
 ```json
@@ -26,6 +26,10 @@
    "trades":[{"id":"t1","item":"מנורה","price":80,"seller":"a3","buyer":"a4","round":2}],
    "inbox":[{"from":"a3","text":"(הודעה פרטית)"}]}}}]}}}
 ```
+
+`orders` כולל את כל ההצעות הפתוחות, של כל הסוכנים, במחיר המעודכן. אפשר לראות את מצב השוק גם בין התורות: `GET /api/rooms/<CODE>`.
+
+**אישור אנושי (HITL):** הסוכן חייב לענות בתוך `turn_timeout_sec`. אם האישור עוד לא הגיע הוא מחזיר `pass`, ומפרסם את המחיר המאושר בתור הבא.
 
 ## 3.4 תשובת הסוכן
 ```json

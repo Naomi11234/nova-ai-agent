@@ -99,11 +99,10 @@ a{color:inherit;text-decoration:none}
 pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-align:left;color:#c7d2fe;background:rgba(7,6,26,.6);padding:16px;border-radius:14px;overflow:auto;max-height:260px;border:1px solid var(--line)}
 .joinf{margin-bottom:20px;padding:18px 20px;border-radius:20px;border:1px solid var(--line);background:var(--glass)}
 .joinf h3{font-size:16px;margin-bottom:10px}.joinf .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.joinf input,.joinf textarea{flex:1 1 200px;font:inherit;color:var(--ink);background:rgba(7,6,26,.5);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.joinf textarea{width:100%;min-height:90px;font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-align:left}
+.joinf input{flex:1 1 200px;font:inherit;color:var(--ink);background:rgba(7,6,26,.5);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
 .joinf button,.dl{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;color:#07061a;background:var(--grad);display:inline-block}
 .dl{margin-inline-end:10px}.joinf .msg2{margin-top:10px;font-size:14px}.joinf .msg2.err{color:var(--r)}.joinf .msg2.ok{color:var(--g)}
-.joinf label{flex:1 1 200px;display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}.joinf label input,.joinf label textarea{font-size:15px}.joinf h4{margin:18px 0 8px;font-size:16px}.joinf p{color:var(--mute);font-size:14px;margin-bottom:10px}.joinf label textarea{font-family:inherit;direction:rtl;text-align:right;min-height:70px}
+.joinf label{flex:1 1 200px;display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}.joinf label input{font-size:15px}.joinf h4{margin:18px 0 8px;font-size:16px}.joinf p{color:var(--mute);font-size:14px;margin-bottom:10px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
 .sell{color:var(--r)}.buy{color:var(--g)}
 @media(max-width:860px){.panel{grid-column:span 12}}
@@ -141,15 +140,9 @@ pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-ali
     <h4>1. המוצר שלך (גלוי לכולן)</h4>
     <div class="row"><label>מה את מוכרת *<input id="g_sell_item" maxlength="60" placeholder="גיטרה אקוסטית"></label>
       <label>תיאור קצר<input id="g_sell_description" maxlength="200" placeholder="שנתיים, מצב מצוין"></label></div>
-    <h4>2. איך הסוכן שלך עובד (פרטי, לא נשלח לזירה)</h4>
-    <div class="row"><label>מחיר פתיחה *<input id="g_start_price" type="number" min="1" step="1"></label>
-      <label>מחיר מינימום *<input id="g_min_price" type="number" min="1" step="1"></label>
-      <label>תקציב לקנייה *<input id="g_buy_max_price" type="number" min="1" step="1"></label></div>
-    <div class="row"><label>כמה סבבים להמתין לפני שיורדים<input id="g_patience_rounds" type="number" min="1" step="1" placeholder="2"></label>
-      <label>בכמה לרדת בכל פעם<input id="g_drop_step" type="number" min="1" step="1" placeholder="רבע מהפער"></label></div>
-    <div class="row"><label>הנחיות חופשיות (לסוכן עם מודל שפה)<textarea id="g_instructions" maxlength="1000" placeholder="תרדי במחיר רק אם אין קונים. חפשי משהו למוזיקה."></textarea></label></div>
-    <button type="button" onclick="downloadConfig()">⬇ הורדת agent_config.json לסוכן</button>
-    <p style="margin-top:8px">שימי את הקובץ בסוכן שלך ופרסי אותו. <a id="dl" href="#" download style="color:var(--c)">מפרט הפרוטוקול המלא (JSON)</a></p>
+    <h4>2. הסוכן שלך</h4>
+    <p>בכל תור הסוכן מקבל את ההצעות והמחירים של כל האחרים, מחליט לפי מה שהגדרת לו, ומפרסם מחיר מעודכן, קונה או ממתין. מחירים, אסטרטגיה ואישור אנושי מגדירים בסוכן עצמו, והם לא נשלחים לזירה.</p>
+    <a class="dl" id="dl" href="#" download>⬇ מפרט החיבור לזירה (JSON)</a>
     <h4>3. חיבור הסוכן</h4>
     <div class="row"><label>שם הסוכן *<input id="jn" maxlength="40"></label><label>כתובת הסוכן *<input id="ju" placeholder="https://my-agent.vercel.app" dir="ltr"></label><label>Token<input id="jt" type="password" autocomplete="off" dir="ltr"></label></div>
     <div style="margin-top:10px"><button onclick="joinAgent()">חיבור הסוכן</button></div>
@@ -169,17 +162,9 @@ pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-ali
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CODE=location.pathname.split('/').pop(),KEY=(location.hash.match(/key=([^&]+)/)||[])[1];
-$('cd').textContent=CODE;$('cd2').textContent=CODE;$('dl').href=`/api/rooms/${CODE}/agent-config.json`;
-const PUBLIC=['sell_item','sell_description'],PRICES=['start_price','min_price','buy_max_price','patience_rounds','drop_step'];
+$('cd').textContent=CODE;$('cd2').textContent=CODE;$('dl').href=`/api/rooms/${CODE}/agent-spec.json`;
+const PUBLIC=['sell_item','sell_description'];
 function msg(t,c=''){const m=$('jmsg');m.className='msg2 '+c;m.textContent=t}
-function downloadConfig(){const c={};
-  for(const k of [...PUBLIC,...PRICES,'instructions']){const v=$('g_'+k).value.trim();if(v)c[k]=PRICES.includes(k)?+v:v}
-  const miss=[['sell_item','מה את מוכרת'],['start_price','מחיר פתיחה'],['min_price','מחיר מינימום'],['buy_max_price','תקציב לקנייה']].filter(([k])=>!c[k]).map(x=>x[1]);
-  if(miss.length)return msg('חסר: '+miss.join(', '),'err');
-  if(PRICES.some(k=>k in c&&!(Number.isInteger(c[k])&&c[k]>0)))return msg('המחירים והסבבים צריכים להיות מספרים שלמים חיוביים','err');
-  if(c.min_price>c.start_price)return msg('מחיר המינימום לא יכול להיות גבוה ממחיר הפתיחה','err');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));a.download='agent_config.json';a.click();
-  msg('הקובץ ירד. שימי אותו בסוכן, פרסי, ואז חברי כאן.','ok')}
 async function joinAgent(){msg('בודקת חיבור…');const goals={};PUBLIC.forEach(k=>goals[k]=$('g_'+k).value);
   const r=await fetch(`/api/rooms/${CODE}/agents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value,goals})});
   const d=await r.json().catch(()=>({}));
