@@ -80,7 +80,7 @@ def test_room_api_and_private_limits_never_stored():
     code = c.post("/api/rooms", headers=H, json={"params": {"max_agents": 2}}).json()["code"]; reg = f"/api/rooms/{code}/agents"
     cfg = c.get(f"/api/rooms/{code}/agent-spec.json").json()
     assert [f["key"] for f in cfg["product_fields"]] == ["sell_item", "sell_description"]
-    j = lambda n, g: c.post(reg, json={"name": n, "url": "https://agent.example", "goals": g})
+    j = lambda n, g: c.post(reg, json={"name": n, "url": f"https://{n}.example", "goals": g})
     assert j("A", {}).status_code == 400 and j("A", {"sell_item": ["x"]}).status_code == 400
     assert j("A", {"sell_item": "Red Bike", "min_price": 123456, "instructions": "SECRET"}).status_code == 200
     assert j("B", {"sell_item": "red  bike"}).status_code == 400              # same product name
@@ -94,6 +94,39 @@ def test_old_rooms_stay_readable_but_cannot_be_played():
                              "agents": {"a1": {"name": "A", "status": "online", "tokens": 0, "goals": {}}}}
     assert c.get("/api/rooms/OLDONE").status_code == 200
     assert c.post("/api/rooms/OLDONE/start").status_code == 409
+
+def test_free_discussion_lets_the_addressed_agent_answer_first():
+    a = arena("bike", "guitar", "lamp"); a.round = 0; a.next_turn(); a.st["order"], a.st["cursor"] = ["a1", "a2", "a3"], 2
+    sell(a, "a1", 500)
+    a.apply("a2", {"type": "post", "side": "buy", "item": "bike", "price": 300, "text": "300?"}, {})
+    assert a.events[-1]["text"] == "300?" and a.public[-1] == {"from": "a2", "text": "300?"}
+    aid, trig = a.next_turn()
+    assert aid == "a1" and trig == {"from": "a2", "kind": "bid", "item": "bike", "price": 300}
+    a.apply("a1", {"type": "update_price", "price": 450}, {})                # seller answers, bidder may react
+    assert a.next_turn()[0] == "a2"
+    a.apply("a2", {"type": "speak", "to": "a1", "text": "still high"}, {}); assert a.next_turn()[0] == "a1"
+    a.apply("a1", {"type": "speak", "to": "a2", "text": "no"}, {}); assert a.next_turn()[0] == "a2"
+    a.apply("a2", {"type": "speak", "to": "a1", "text": "please"}, {})
+    assert a.next_turn() == ("a3", None)                                     # a1 used its two extra turns
+
+def test_fixed_turns_never_jump_in():
+    a = arena("bike", "guitar", "lamp", turn_mode="turns"); a.round = 0
+    assert a.next_turn() == ("a1", None); sell(a, "a1", 500)
+    assert a.next_turn() == ("a2", None)
+    a.apply("a2", {"type": "post", "side": "buy", "item": "bike", "price": 300}, {})
+    assert a.next_turn() == ("a3", None)
+
+def test_agent_is_told_why_its_action_was_refused():
+    a = arena("chair", "lamp"); a.apply("a1", {"type": "post", "side": "sell", "item": "lamp", "price": 5, "text": "buy it"}, {})
+    assert not a.public and a.view_for("a1", {})["rejected"] == ["lamp is not your product"] and a.view_for("a1", {})["rejected"] == []
+
+def test_same_agent_cannot_join_twice_and_events_are_incremental():
+    c = TestClient(app); code = c.post("/api/rooms", headers=H, json={"params": {"turn_mode": "turns"}}).json()["code"]
+    j = lambda n, u, i: c.post(f"/api/rooms/{code}/agents", json={"name": n, "url": u, "goals": {"sell_item": i}}).status_code
+    assert j("A", "https://x.example/", "pen") == 200 and j("B", "https://X.example", "cup") == 400
+    assert j("a", "https://y.example", "cup") == 400 and j("B", "https://y.example", "cup") == 200
+    d = c.get(f"/api/rooms/{code}?after=1").json(); assert len(d["events"]) == 1 and d["events_total"] == 2
+    assert c.post("/api/rooms", headers=H, json={"params": {"turn_mode": "x"}}).status_code == 400
 
 def play(cfgs, **params):
     a = Arena(new_room(build_scenario(MARKET, params)))

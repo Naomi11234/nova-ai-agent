@@ -52,7 +52,9 @@ def build_agent(config: dict, name: str, token: str = ""):
             if a["type"] == "accept":
                 o = orders.get(a.get("oid"))
                 if not o or not allowed("buy" if o["side"] == "sell" else "sell", o["item"], o["price"]): continue
-            if a["type"] in ("speak", "dm") and leaks(a.get("text", "")): continue
+            if leaks(a.get("text", "")):
+                if a["type"] in ("speak", "dm"): continue
+                a = {k: v for k, v in a.items() if k != "text"}         # keep the move, drop the words
             out.append(a)
         return out
 
@@ -60,6 +62,7 @@ def build_agent(config: dict, name: str, token: str = ""):
     def needs_to_drop(mine, best_bid, rnd, left):
         """When to lower the price. Replace with your own strategy."""
         waited = rnd - mine["round"] >= patience                        # nobody bought at this price for a while
+        if rnd == mine["round"]: return False                            # at most one price change per round
         haggling = 0 < best_bid < mine["price"]                         # a buyer is interested but offers less
         return waited or haggling or left <= 1                          # the market is about to close
 
@@ -85,7 +88,10 @@ def build_agent(config: dict, name: str, token: str = ""):
         return acts
 
     ACTION_HELP = ("post needs side (sell|buy), item, price (int): sell only your own product, buy only a product from view.catalog "
-                   "that is not yours. update_price needs price (int): the new price of your own product. accept needs oid of another agent's order in view.orders where blocked is false.")
+                   "that is not yours. update_price needs price (int): the new price of your own product. accept needs oid of another agent's order in view.orders where blocked is false. "
+                   "Add text to every action: one short, natural Hebrew sentence that explains the move or answers another agent. "
+                   "speak may have to (agent id). If view.trigger is set, someone just addressed you: answer them. "
+                   "view.rejected lists your earlier actions that the arena refused; do not repeat them.")
 
     def llm_brain(view):
         import anthropic

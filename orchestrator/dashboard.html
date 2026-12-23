@@ -3,232 +3,211 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07061a">
+<meta name="theme-color" content="#0b0a20">
 <title>A2A Agent Arena · זירה חיה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#07061a;--ink:#f3f1ff;--mute:#9a97c4;--line:rgba(255,255,255,.09);--glass:rgba(255,255,255,.055);
-  --v:#8b5cf6;--c:#22d3ee;--p:#f472b6;--g:#34d399;--r:#fb7185;--y:#fbbf24;
-  --grad:linear-gradient(120deg,#8b5cf6 0%,#22d3ee 55%,#34d399 100%)}
+:root{--bg:#0b0a20;--card:#17153a;--card2:#1f1c4a;--line:#34306b;--ink:#f5f4ff;--mute:#b3afd9;--c:#22d3ee;--v:#a78bfa;--g:#34d399;--r:#fb7185;--y:#fbbf24}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Heebo',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.55;overflow-x:hidden}
-.aurora{position:fixed;inset:0;z-index:-2;overflow:hidden}
-.aurora i{position:absolute;border-radius:50%;filter:blur(100px);opacity:.4;animation:float 24s ease-in-out infinite}
-.aurora i:nth-child(1){width:560px;height:560px;background:#6d28d9;top:-200px;right:-100px}
-.aurora i:nth-child(2){width:480px;height:480px;background:#0891b2;bottom:-180px;left:-100px;animation-delay:-9s}
-@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,-30px)}}
-.wrap{max-width:1280px;margin:0 auto;padding:22px 22px 60px}
-a{color:inherit;text-decoration:none}
-/* top bar */
-.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
-.logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:18px}
-.logo b{width:36px;height:36px;border-radius:11px;background:var(--grad);display:grid;place-items:center;color:#07061a;font-size:17px;box-shadow:0 0 26px rgba(139,92,246,.6)}
-.chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(10px);color:var(--mute)}
-.chip b{color:var(--ink);font-weight:700}
-.chip .mono{font-family:'JetBrains Mono',monospace;letter-spacing:2px;color:var(--c)}
-.st{width:8px;height:8px;border-radius:50%;background:var(--mute)}
-.st.running{background:var(--g);box-shadow:0 0 12px var(--g);animation:pulse 1.2s infinite}
-.st.lobby{background:var(--y);box-shadow:0 0 10px var(--y)}
-.st.finished,.st.done{background:var(--p);box-shadow:0 0 10px var(--p)}
-@keyframes pulse{50%{opacity:.3;transform:scale(.6)}}
-/* hero */
-.hero{position:relative;padding:30px 32px;border-radius:28px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(34,211,238,.08) 60%,rgba(255,255,255,.03));backdrop-filter:blur(22px);margin-bottom:20px;overflow:hidden}
-.hero h1{font-size:clamp(28px,4.4vw,48px);font-weight:900;letter-spacing:-1px;line-height:1.1;margin-bottom:6px}
-.hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero .goal{color:var(--mute);font-size:16px;font-weight:300}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:24px}
-.stat{padding:14px 16px;border-radius:16px;background:rgba(7,6,26,.5);border:1px solid var(--line)}
-.stat small{display:block;color:var(--mute);font-size:12px;letter-spacing:.4px}
-.stat b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
-.stat b.s{font-size:20px;display:flex;align-items:center;gap:9px;padding-top:4px}
-.bar{height:5px;border-radius:9px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--grad);border-radius:9px;transition:width .6s}
-/* admin */
-.adm{display:none;align-items:center;gap:18px;flex-wrap:wrap;padding:18px 24px;border-radius:20px;margin-bottom:20px;border:1px solid rgba(251,191,36,.35);background:linear-gradient(90deg,rgba(251,191,36,.12),rgba(251,191,36,.03))}
-.adm .t{flex:1;min-width:220px;font-size:14px;color:#fde68a}
-.go{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:14px;padding:13px 30px;cursor:pointer;color:#07061a;background:var(--grad);box-shadow:0 10px 30px -8px rgba(34,211,238,.6);transition:transform .2s,box-shadow .3s}
-.go:hover{transform:translateY(-2px);box-shadow:0 16px 36px -8px rgba(139,92,246,.8)}
-.go:active{transform:scale(.97)}
-/* join */
-.join{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px;border-radius:18px;margin-bottom:20px;border:1px dashed rgba(34,211,238,.4);background:rgba(34,211,238,.06);font-size:14px;color:var(--mute)}
-.join code{font-family:'JetBrains Mono',monospace;direction:ltr;unicode-bidi:embed;color:var(--c);background:rgba(7,6,26,.6);padding:3px 10px;border-radius:8px;font-size:13px}
-/* panels */
-.g{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
-.panel{grid-column:span 6;border-radius:24px;padding:22px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);min-width:0}
-.panel.w{grid-column:span 12}
-.panel h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.panel h3 em{font-style:normal;margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--mute);background:rgba(255,255,255,.06);padding:2px 10px;border-radius:99px}
-.scroll{max-height:380px;overflow:auto;padding-inline-end:4px}
-.scroll::-webkit-scrollbar{width:6px}.scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:9px}
-.empty{color:#6f6c9c;text-align:center;padding:28px 0;font-size:14px}
-/* agents */
-.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.agent{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(7,6,26,.45);border:1px solid var(--line);transition:transform .25s,border-color .25s;animation:in .5s both}
-.agent:hover{transform:translateY(-3px);border-color:rgba(139,92,246,.5)}
-.av{position:relative;flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:900;font-size:19px;color:#07061a}
-.av::after{content:"";position:absolute;bottom:-3px;inset-inline-end:-3px;width:13px;height:13px;border-radius:50%;border:3px solid #120f33;background:var(--r)}
-.av.online::after{background:var(--g);box-shadow:0 0 10px var(--g)}
-.agent .n{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.agent .m{font-size:12px;color:var(--mute);font-family:'JetBrains Mono',monospace}
-.agent .meta{min-width:0}
-.tag{font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-inline-end:6px;font-family:'Heebo',sans-serif}
-.tag.ok{background:rgba(52,211,153,.15);color:var(--g)}.tag.bad{background:rgba(251,113,133,.15);color:var(--r)}
-/* chat */
-.msg{display:flex;gap:11px;margin-bottom:14px;animation:in .45s both}
-.msg .av{width:36px;height:36px;border-radius:12px;font-size:15px}
-.msg .av::after{display:none}
-.bub{background:rgba(255,255,255,.07);border:1px solid var(--line);padding:9px 14px;border-radius:4px 16px 16px 16px;min-width:0}
-.bub b{display:block;font-size:12.5px;margin-bottom:1px}
-.bub span{font-size:14.5px;overflow-wrap:anywhere}
-@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-/* events */
-.ev{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;animation:in .4s both}
-.ev:last-child{border:0}
-.ev code{flex:none;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 8px;border-radius:7px;background:rgba(139,92,246,.2);color:#c4b5fd}
-.ev.dm code{background:rgba(251,191,36,.16);color:var(--y)}
-.ev.dm{color:var(--mute);font-style:italic}
-.ev.fin code{background:rgba(52,211,153,.18);color:var(--g)}
-/* result */
-.res{display:none}
-.res.on{display:block}
-.win{padding:22px;border-radius:20px;background:linear-gradient(135deg,rgba(52,211,153,.16),rgba(34,211,238,.08));border:1px solid rgba(52,211,153,.4);margin-bottom:16px}
-.win h4{font-size:22px;font-weight:900;margin-bottom:4px}
-.win p{color:var(--mute);font-size:14.5px}
-pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-align:left;color:#c7d2fe;background:rgba(7,6,26,.6);padding:16px;border-radius:14px;overflow:auto;max-height:260px;border:1px solid var(--line)}
-.joinf{margin-bottom:20px;padding:18px 20px;border-radius:20px;border:1px solid var(--line);background:var(--glass)}
-.joinf h3{font-size:16px;margin-bottom:10px}.joinf .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.joinf input{flex:1 1 200px;font:inherit;color:var(--ink);background:rgba(7,6,26,.5);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.joinf button,.dl{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;color:#07061a;background:var(--grad);display:inline-block}
-.dl{margin-inline-end:10px}.joinf .msg2{margin-top:10px;font-size:14px}.joinf .msg2.err{color:var(--r)}.joinf .msg2.ok{color:var(--g)}
-.joinf label{flex:1 1 200px;display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}.joinf label input{font-size:15px}.joinf h4{margin:18px 0 8px;font-size:16px}.joinf p{color:var(--mute);font-size:14px;margin-bottom:10px}
-.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
-.sell{color:var(--r)}.buy{color:var(--g)}
-@media(max-width:860px){.panel{grid-column:span 12}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+body{font-family:'Heebo',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.5;font-size:16px}
+.wrap{max-width:1320px;margin:auto;padding:18px}
+a{color:var(--c)}
+button,select,input{font:inherit}
+button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.top{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-bottom:14px}
+.top h1{font-size:24px;font-weight:800}
+.badge{padding:4px 14px;border-radius:99px;font-weight:700;font-size:15px;background:var(--card2);border:1px solid var(--line)}
+.badge.running{background:#0f4a3a;border-color:var(--g)}.badge.lobby{background:#4a3a0f;border-color:var(--y)}
+.top .sp{margin-inline-start:auto;color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:9px 16px;cursor:pointer;font-weight:700;text-decoration:none;display:inline-block}
+.btn.main{background:var(--c);border-color:var(--c);color:#07061a}
+.adm{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;margin-bottom:14px;background:var(--card);border:1px solid var(--line)}
+.adm select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px}
+.adm label{color:var(--mute)}
+.now{padding:12px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:14px;font-size:18px;font-weight:500}
+.bar{height:6px;border-radius:9px;background:var(--card2);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c);transition:width .5s}
+.warn{border-radius:14px;padding:12px 18px;margin-bottom:10px;background:#43182a;border:1px solid var(--r)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.panel h2{font-size:19px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.panel h2 small{font-size:14px;font-weight:400;color:var(--mute)}
+#feed{height:68vh;overflow-y:auto;padding-inline-end:8px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.empty{color:var(--mute);padding:26px;text-align:center}
+.round{display:flex;align-items:center;gap:12px;color:var(--mute);font-weight:700;font-size:14px;margin:8px 0 2px}.round::before,.round::after{content:"";flex:1;height:1px;background:var(--line)}
+.sys{color:var(--mute);font-size:14px;text-align:center}
+.sys.bad{color:#ffc2cb;background:#43182a;border-radius:10px;padding:6px 12px;align-self:center}
+.msg{display:flex;gap:10px;max-width:92%}
+.msg.reply{margin-inline-start:44px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;color:#0b0a20;flex:none}
+.bub{background:var(--card2);border-radius:4px 16px 16px 16px;border-inline-start:4px solid var(--col);padding:9px 14px;min-width:0;overflow-wrap:anywhere}
+.bub .who{font-weight:800;color:var(--col)}
+.bub .re{font-size:13px;color:var(--mute);margin-inline-start:8px}
+.bub .say{font-size:17px}
+.move{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin-top:3px;font-weight:500}
+.move b{font-size:19px}.move s{color:var(--mute)}
+.tag{font-size:13px;font-weight:700;border-radius:7px;padding:1px 9px;color:#0b0a20;background:var(--v)}
+.tag.buy{background:var(--c)}.tag.down{background:var(--y)}
+.deal{align-self:center;text-align:center;background:#0f4a3a;border:2px solid var(--g);border-radius:16px;padding:12px 24px;font-weight:700;font-size:18px;max-width:92%;overflow-wrap:anywhere}
+.deal .say{font-weight:400;font-size:16px}
+#cards{display:grid;gap:10px;max-height:68vh;overflow-y:auto}
+.ag{display:block;width:100%;text-align:start;color:inherit;background:var(--card2);border:2px solid transparent;border-radius:14px;padding:12px;cursor:pointer}
+.ag.on{border-color:var(--c)}.ag.sel{border-color:var(--ink)}
+.ag .l1{display:flex;gap:10px;align-items:center}.ag .l1>div:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.ag .nm{font-weight:800}.ag .it{color:var(--mute);font-size:15px}
+.ag .pr{text-align:end;white-space:nowrap}.ag .pr b{font-size:22px}.ag .pr s{display:block;color:var(--mute);font-size:13px}
+.ag .l2{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;font-size:14px}
+.chip{padding:2px 10px;border-radius:99px;background:var(--card);color:var(--mute)}.chip.ok{background:#0f4a3a;color:#c6ffe9}.chip.bad{background:#43182a;color:#ffc2cb}.chip.bid{color:#bdf3ff}
+.join input{width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.join{margin-bottom:14px}.join .row{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.join label{flex:1 1 210px;display:grid;gap:4px;color:var(--mute);font-size:14px}
+.join p{color:var(--mute);margin-bottom:10px}
+.msg2{margin-top:10px}.msg2.err{color:var(--r)}.msg2.ok{color:var(--g)}
+.res{display:none;margin-bottom:14px;border-color:var(--g)}.res.on{display:block}
+.tblw{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{white-space:nowrap;padding:8px 10px;border-bottom:1px solid var(--line);text-align:start}th{color:var(--mute);font-size:14px}
+details.panel{margin-top:16px}summary{cursor:pointer;font-weight:700}
+pre{font-size:12px;direction:ltr;text-align:left;overflow:auto;max-height:340px;margin-top:10px;color:var(--mute)}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}#cards{max-height:none}.side{order:-1}.msg{max-width:100%}.msg.reply{margin-inline-start:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="aurora"><i></i><i></i></div>
 <div class="wrap">
-  <div class="top">
-    <a class="logo" href="/"><b>A²</b><span>Agent Arena</span></a>
-    <span class="chip">קוד זירה <span class="mono" id="cd"></span></span>
-  </div>
-
-  <header class="hero">
-    <h1 id="ttl"><span>טוען זירה…</span></h1>
-    <div class="goal" id="goal"></div>
-    <div id="hdr" style="display:none"></div>
-    <div class="stats">
-      <div class="stat"><small>סטטוס</small><b class="s"><i class="st" id="stdot"></i><span id="stt">—</span></b></div>
-      <div class="stat"><small>סבב</small><b id="rnd">0</b><div class="bar"><i id="rbar" style="width:0"></i></div></div>
-      <div class="stat"><small>סוכנים</small><b id="nag">0</b></div>
-      <div class="stat"><small>הודעות ציבוריות</small><b id="npub">0</b></div>
-      <div class="stat"><small>שיחות פרטיות</small><b id="ndm">0</b></div>
-    </div>
+  <header class="top">
+    <h1>שוק הסוכנים</h1><span class="badge" id="stt">טוען…</span><span id="rnd"></span>
+    <span class="sp">קוד זירה <b id="cd"></b> · <a href="/">דף הבית</a></span>
   </header>
 
-  <div id="adm" class="adm">
-    <button class="go" onclick="go()">▶ התחלת דיון</button>
-    <div class="t" id="info"></div>
+  <div class="adm" id="adm">
+    <button class="btn main" id="go" onclick="go()">▶ התחלת דיון</button>
+    <button class="btn" id="pz" onclick="paused=!paused;render()">⏸ השהיה</button>
+    <label>קצב <select id="sp"><option value="4000">איטי, לצפייה בכיתה</option><option value="1500" selected>רגיל</option><option value="200">מהיר</option></select></label>
+    <button class="btn" onclick="copyLink()">העתקת קישור לסטודנטיות</button><span id="ainfo" role="status"></span>
   </div>
 
-  <section class="joinf" id="joinbox">
-    <h3>🔌 חיבור הסוכן שלך לזירה <span style="color:var(--mute);font-weight:400;font-size:13px">· קוד זירה <code id="cd2"></code></span></h3>
-    <h4>1. המוצר שלך (גלוי לכולן)</h4>
-    <div class="row"><label>מה את מוכרת *<input id="g_sell_item" maxlength="60" placeholder="גיטרה אקוסטית"></label>
-      <label>תיאור קצר<input id="g_sell_description" maxlength="200" placeholder="שנתיים, מצב מצוין"></label></div>
-    <h4>2. הסוכן שלך</h4>
-    <p>בכל תור הסוכן מקבל את ההצעות והמחירים של כל האחרים, מחליט לפי מה שהגדרת לו, ומפרסם מחיר מעודכן, קונה או ממתין. מחירים, אסטרטגיה ואישור אנושי מגדירים בסוכן עצמו, והם לא נשלחים לזירה.</p>
-    <a class="dl" id="dl" href="#" download>⬇ מפרט החיבור לזירה (JSON)</a>
-    <h4>3. חיבור הסוכן</h4>
+  <div id="warn"></div>
+  <div class="now" id="nowbox"><span id="now" aria-live="polite">טוען זירה…</span><div class="bar"><i id="rbar" style="width:0"></i></div></div>
+
+  <section class="panel res" id="resbox"><h2 id="win"></h2><div class="tblw" id="sc"></div></section>
+
+  <section class="panel join" id="joinbox" style="display:none">
+    <h2>חיבור הסוכן שלך</h2>
+    <p>כל סטודנטית מחברת סוכן אחד משלה, בכתובת משלה. שם המוצר חייב להיות זהה לשם שמוגדר בסוכן. מחירים ואסטרטגיה נשארים בסוכן. <a id="dl" href="#" download>הורדת מפרט החיבור (JSON)</a></p>
+    <div class="row"><label>מה את מוכרת *<input id="g_sell_item" maxlength="60"></label><label>תיאור קצר<input id="g_sell_description" maxlength="200"></label></div>
     <div class="row"><label>שם הסוכן *<input id="jn" maxlength="40"></label><label>כתובת הסוכן *<input id="ju" placeholder="https://my-agent.vercel.app" dir="ltr"></label><label>Token<input id="jt" type="password" autocomplete="off" dir="ltr"></label></div>
-    <div style="margin-top:10px"><button onclick="joinAgent()">חיבור הסוכן</button></div>
-    <div class="msg2" id="jmsg"></div>
+    <button class="btn main" id="jb" onclick="joinAgent()">חיבור הסוכן</button>
+    <div class="msg2" id="jmsg" role="status"></div>
   </section>
 
-  <div class="g">
-    <section class="panel w"><h3>🤖 סוכנים <em id="agc">0</em></h3><div class="agents" id="ag"></div></section>
-    <section class="panel"><h3>💬 דיון ציבורי <em id="pubc">0</em></h3><div class="scroll" id="pub"></div></section>
-    <section class="panel" id="pnlm"><h3>📈 שוק <em id="mkc">0</em></h3><div class="scroll" id="mk"></div></section>
-    <section class="panel w"><h3>📜 יומן אירועים <em id="evc">0</em></h3><div class="scroll" id="ev" style="max-height:300px"></div></section>
-    <section class="panel w res" id="resbox"><h3>🏆 סיכום</h3><div id="win"></div><div id="sc" style="overflow-x:auto"></div><pre id="res"></pre></section>
+  <div class="cols">
+    <section class="panel"><h2>הדיון <small id="flt"></small></h2><div id="feed" tabindex="0" aria-label="הדיון"></div></section>
+    <section class="panel side"><h2>המוצרים <small>לחיצה על מוצר מציגה רק את הסוכן שלו</small></h2><div id="cards"></div></section>
   </div>
+  <details class="panel"><summary>נתונים טכניים</summary><pre id="raw"></pre></details>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CODE=location.pathname.split('/').pop(),KEY=(location.hash.match(/key=([^&]+)/)||[])[1];
-$('cd').textContent=CODE;$('cd2').textContent=CODE;$('dl').href=`/api/rooms/${CODE}/agent-spec.json`;
-const PUBLIC=['sell_item','sell_description'];
-function msg(t,c=''){const m=$('jmsg');m.className='msg2 '+c;m.textContent=t}
-async function joinAgent(){msg('בודקת חיבור…');const goals={};PUBLIC.forEach(k=>goals[k]=$('g_'+k).value);
-  const r=await fetch(`/api/rooms/${CODE}/agents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value,goals})});
-  const d=await r.json().catch(()=>({}));
-  if(r.ok)msg('הסוכן חובר בהצלחה ✔ ('+d.agent_id+')','ok');else msg(d.detail||('שגיאה '+r.status),'err')}
-if(KEY)$('adm').style.display='flex';
-let busy=false,state=null;
-const PAL=['#a78bfa','#22d3ee','#f472b6','#34d399','#fbbf24','#fb923c','#60a5fa','#f87171'];
-const col=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length]};
-const av=(name,on)=>{const n=String(name||'?');return `<div class="av ${on?'online':''}" style="background:${col(n)}">${esc(n.trim().charAt(0).toUpperCase())}</div>`};
-const money=n=>typeof n==='number'?n.toLocaleString('he-IL'):esc(n);
+const API=`/api/rooms/${CODE}`,AUTH={headers:{Authorization:'Bearer '+KEY}};
+$('cd').textContent=CODE;$('dl').href=API+'/agent-spec.json';if(KEY)$('adm').style.display='flex';
+const PAL=['#a78bfa','#22d3ee','#f472b6','#34d399','#fbbf24','#fb923c','#60a5fa','#f87171','#a3e635','#e879f9'];
+const col=id=>PAL[((+String(id).slice(1)||1)-1)%PAL.length];
+const nis=n=>typeof n==='number'?n.toLocaleString('he-IL')+' ₪':'—';
+let S=null,EV=[],drawn=0,paused=false,sel=null,netErr=false;
+const nm=id=>esc(S.agents[id]?.name||id),raw=id=>S.agents[id]?.name||id;
+const av=id=>`<div class="av" style="background:${col(id)}" aria-hidden="true">${esc([...String(raw(id)).trim()][0]||'?')}</div>`;
 
-async function go(){await fetch(`/api/rooms/${CODE}/start`,{method:'POST',headers:{Authorization:'Bearer '+KEY}});}
+/* ---- plain-language explanations ---- */
+const WHY={all_goals_done:'כל הסוכנים מכרו וקנו',idle:'כמה סבבים ברצף בלי הצעה חדשה',time_up:'נגמרו הסבבים',no_agents_left:'כל הסוכנים הפסיקו לענות'};
+const RULES=[[/^(.*) is not your product$/,m=>`ניסיון למכור "${m[1]}", אבל זה לא המוצר שנרשם בזירה לסוכן הזה`],[/^(.*) is already sold$/,m=>`"${m[1]}" כבר נמכר`],
+ [/cannot buy your own/,()=>'אי אפשר לקנות את המוצר של עצמך'],[/already bought/,()=>'הסוכן כבר קנה מוצר, ומותר לקנות רק אחד'],[/nothing to buy/,()=>'העסקה הייתה משאירה סוכן אחר בלי ממי לקנות. היא מותרת רק בסבב האחרון'],
+ [/^unknown item (.*)$/,m=>`אין בזירה מוצר בשם "${m[1]}"`],[/order not available/,()=>'ההצעה כבר לא זמינה'],[/malformed price|bad side/,()=>'מחיר או הצעה לא תקינים'],[/^action (.*) not allowed$/,m=>`פעולה לא מוכרת: ${m[1]}`],[/bad dm/,()=>'הודעה פרטית לסוכן שלא קיים']];
+const why=t=>{for(const [re,f] of RULES){const m=String(t).match(re);if(m)return esc(f(m))}return esc(t)};
+const errText=e=>e.code===401||e.code===403?'ה-Token שהוזן בזירה לא מתאים לסוכן':/Timeout/.test(e.error)?'הסוכן לא ענה בזמן':e.code?`הסוכן החזיר שגיאה ${+e.code}`:/Connect/.test(e.error)?'אי אפשר להתחבר לסוכן':'הסוכן החזיר תשובה לא תקינה';
 
-const evText=e=>e.kind==='post'?`${e.side==='sell'?'מוכר':'מציע לקנות'} ${esc(e.item)} ב-${money(e.price)} `:e.kind==='price_update'?`${esc(e.item)} (${e.side==='sell'?'מכירה':'קנייה'}): ${money(e.old_price)} ← ${money(e.price)} `:e.kind==='trade'?`${esc(e.item)} נמכר ב-${money(e.price)} `:'';
-const WHY={all_goals_done:'כל הסוכנים מכרו וקנו',idle:'השוק נעצר: אין הצעות חדשות',time_up:'נגמרו הסבבים',no_agents_left:'כל הסוכנים הפסיקו לענות'};
+/* ---- conversation: every event becomes one readable line ---- */
+const seen=new Set(),WE='<!--w--></div>';
+function bubble(e,body){return `<div class="msg ${e.reply_to?'reply':''}" style="--col:${col(e.agent)}">${av(e.agent)}<div class="bub"><span class="who">${nm(e.agent)}</span>${e.reply_to?`<span class="re">↩ בתגובה ל${nm(e.reply_to)}</span>`:e.to?`<span class="re">אל ${nm(e.to)}</span>`:''}${e.text?`<div class="say">${esc(e.text)}</div>`:''}${body||''}</div></div>`}
+const move=(cls,tag,txt)=>`<div class="move"><span class="tag ${cls}">${tag}</span><span>${txt}</span></div>`;
+const owner=item=>Object.keys(S.agents).find(k=>S.agents[k].item===item);
+function line(e){
+  const it=esc(e.item);
+  switch(e.kind){
+    case 'register':return `<div class="sys">${nm(e.agent)} הצטרף לשוק עם: ${it}</div>`;
+    case 'start':return '<div class="sys">הדיון התחיל</div>';
+    case 'round':return `<div class="round">סבב ${+e.n}</div>`;
+    case 'speak':return bubble(e);
+    case 'post':return bubble(e,e.side==='sell'?move('','למכירה',`${it} <b>${nis(e.price)}</b>`):move('buy','הצעת קנייה',`<b>${nis(e.price)}</b> על ${it} של ${nm(owner(e.item))}`));
+    case 'price_update':return bubble(e,e.side==='sell'?move('down',e.price<e.old_price?'הורדת מחיר':'העלאת מחיר',`${it} <s>${nis(e.old_price)}</s> <b>${nis(e.price)}</b>`):move('buy','הצעת קנייה חדשה',`<s>${nis(e.old_price)}</s> <b>${nis(e.price)}</b> על ${it} של ${nm(owner(e.item))}`));
+    case 'trade':return `<div class="deal">🤝 נסגרה עסקה: ${it} ב-${nis(e.price)}<br>${nm(e.seller)} מכר ל${nm(e.buyer)}${e.text?`<div class="say">"${esc(e.text)}"</div>`:''}</div>`;
+    case 'dm':return `<div class="sys">🔒 הודעה פרטית: ${nm(e.agent)} אל ${nm(e.to)}</div>`;
+    case 'wait':return `<div class="sys" data-w="1">בלי שינוי: ${nm(e.agent)}`+WE;
+    case 'rejected':{const k=e.agent+e.reason;if(seen.has(k))return '';seen.add(k);return `<div class="sys bad">הזירה דחתה פעולה של ${nm(e.agent)}: ${why(e.reason)}</div>`}
+    case 'agent_error':return `<div class="sys bad">${nm(e.agent)}: ${errText(e)}${e.left?'. הסוכן יצא מהדיון':''}</div>`;
+    case 'finish':return `<div class="round">השוק נסגר: ${esc(WHY[e.reason]||e.reason)}</div>`;
+  }return ''}
+const about=(e,id)=>[e.agent,e.to,e.reply_to,e.seller,e.buyer].includes(id)||(e.item&&e.item===S.agents[id]?.item);
+function drawFeed(all){
+  const f=$('feed'),end=f.scrollHeight-f.scrollTop-f.clientHeight<90;
+  if(all){drawn=0;seen.clear();f.innerHTML=''}
+  if(!drawn)f.innerHTML='';
+  let h='';for(;drawn<EV.length;drawn++){const e=EV[drawn];if(sel&&e.kind!=='round'&&e.kind!=='finish'&&!about(e,sel))continue;
+    if(e.kind==='wait'&&!h&&f.lastElementChild?.dataset.w){f.lastElementChild.insertAdjacentText('beforeend',', '+raw(e.agent));continue}
+    if(e.kind==='wait'&&h.endsWith(WE)){h=h.slice(0,-WE.length)+', '+nm(e.agent)+WE;continue}
+    h+=line(e)}
+  f.insertAdjacentHTML('beforeend',h);
+  if(!f.children.length)f.innerHTML='<div class="empty">עוד אין סוכנים. הדיון יופיע כאן.</div>';
+  if(end||all)f.scrollTop=f.scrollHeight}
 
-function render(s){
-  const A=s.agents||{},ids=Object.keys(A),pub=s.public||[],evs=s.events||[],sc=s.scenario||{};
-  $('hdr').textContent=`זירה ${s.code}: ${s.title} | סטטוס: ${s.status} | סבב: ${s.round} | שיחות פרטיות: ${s.dm_count}`;
-  $('ttl').innerHTML=`<span>${esc(s.title||'זירה')}</span>`;
-  $('goal').textContent=sc.description||'';
-  $('stt').textContent=s.status;$('stdot').className='st '+s.status;
-  $('rnd').textContent=s.round;
-  const mr=sc.limits&&sc.limits.max_rounds;
-  $('rbar').style.width=mr?Math.min(100,s.round/mr*100)+'%':(s.status==='finished'?'100%':Math.min(100,s.round*12)+'%');
-  $('nag').textContent=ids.length;$('npub').textContent=pub.length;$('ndm').textContent=s.dm_count??0;
-  if(KEY)$('info').textContent=`${ids.length} סוכנים רשומים. שמרו את הקישור הזה (כולל #key) – זה מפתח המרצה.`;
+function render(){
+  if(!S)return;const s=S,ids=Object.keys(s.agents),run=s.status==='running',lim=s.scenario.limits||{},mr=lim.max_rounds||1;
+  $('stt').className='badge '+s.status;$('stt').textContent={lobby:'ממתינים להתחלה',running:paused?'בהשהיה':'הדיון פעיל',finished:'הסתיים'}[s.status]||s.status;
+  $('rnd').textContent=s.round?`סבב ${s.round} מתוך ${mr} · ${s.trades.length} עסקאות`:'';$('rbar').style.width=Math.min(100,s.round/mr*100)+'%';
+  const need=lim.min_agents||2;
+  $('now').textContent=netErr?'אין כרגע קשר עם הזירה, מנסה שוב…':s.status==='lobby'?(ids.length<need?`מחוברים ${ids.length} סוכנים. צריך לפחות ${need} כדי להתחיל.`:`מחוברים ${ids.length} סוכנים. אפשר להתחיל.`):s.status==='finished'?'השוק נסגר: '+(WHY[s.result?.reason]||'')
+    :s.now?`${raw(s.now.agent)} ${s.now.reply_to?`מגיב ל${raw(s.now.reply_to)}`:'חושב על המהלך הבא'}…`:paused?'הדיון בהשהיה':'ממתין למהלך הבא';
+  $('go').style.display=s.status==='lobby'?'':'none';$('go').disabled=ids.length<need;$('pz').style.display=run?'':'none';$('pz').textContent=paused?'▶ המשך':'⏸ השהיה';
+  $('joinbox').style.display=s.status==='lobby'?'':'none';
 
-  $('agc').textContent=ids.length;
-  $('ag').innerHTML=ids.length?Object.entries(A).map(([k,a])=>{const on=a.status=='online';
-    return `<div class="agent">${av(a.name,on)}<div class="meta"><div class="n">${esc(a.name)}</div><div class="m" title="${esc(a.description)}">🏷️ ${esc(a.item||'')}</div><div class="m"><span class="tag ${on?'ok':'bad'}">${esc(a.status)}</span>${money(a.tokens)} tok</div></div></div>`}).join('')
-    :'<div class="empty" style="grid-column:1/-1">עדיין אין סוכנים בזירה. ממתינים להצטרפות…</div>';
+  const bad={};EV.forEach(e=>{if(e.kind==='rejected'){const k=e.agent+'|'+e.reason;(bad[k]??={e,n:0}).n++}});
+  const W=Object.values(bad).filter(x=>x.n>=3&&!/nothing to buy|not available|already sold/.test(x.e.reason)).map(({e,n})=>`<div class="warn"><b>צריך לתקן את הסוכן ${nm(e.agent)}:</b> ${why(e.reason)} (${n} פעמים).</div>`);
+  ids.filter(k=>s.agents[k].status==='dead').forEach(k=>W.push(`<div class="warn"><b>${nm(k)} יצא מהדיון:</b> ${errText(EV.findLast(e=>e.kind==='agent_error'&&e.agent===k)||{})}.</div>`));
+  $('warn').innerHTML=W.join('');
 
-  $('pubc').textContent=pub.length;
-  const pb=$('pub'),atEnd=pb.scrollHeight-pb.scrollTop-pb.clientHeight<60;
-  pb.innerHTML=pub.length?pub.map(m=>{const nm=A[m.from]?.name||m.from;
-    return `<div class="msg">${av(nm,0)}<div class="bub"><b style="color:${col(nm)}">${esc(nm)}</b><span>${esc(m.text)}</span></div></div>`}).join('')
-    :'<div class="empty">הדיון טרם התחיל</div>';
-  if(atEnd)pb.scrollTop=pb.scrollHeight;
+  const first={},last={},bids={};
+  EV.forEach(e=>{if(['post','price_update'].includes(e.kind)&&e.side==='sell'){first[e.item]??=e.price;last[e.item]=e.price}});
+  Object.values(s.orders).forEach(o=>{if(o.side==='buy'&&(o.status??'open')==='open')(bids[o.item]??=[]).push(o)});
+  $('cards').innerHTML=ids.map(k=>{const a=s.agents[k],i=a.item,sold=s.trades.find(t=>t.seller===k),bought=s.trades.find(t=>t.buyer===k),b=(bids[i]||[]).sort((x,y)=>y.price-x.price)[0],p=sold?sold.price:last[i];
+    return `<button class="ag ${s.now?.agent===k?'on':''} ${sel===k?'sel':''}" data-k="${k}" aria-pressed="${sel===k}"><div class="l1">${av(k)}<div><div class="nm">${nm(k)}</div><div class="it">${esc(i)}${a.description?' · '+esc(a.description):''}</div></div><div class="pr">${p?`<b>${nis(p)}</b>${first[i]!==p?`<s>${nis(first[i])}</s>`:''}`:''}</div></div>
+    <div class="l2">${sold?`<span class="chip ok">✓ נמכר ל${nm(sold.buyer)}</span>`:`<span class="chip">${p?'למכירה':'עוד לא הוצע'}</span>`}${bought?`<span class="chip ok">✓ קנה: ${esc(bought.item)}</span>`:'<span class="chip">עוד לא קנה</span>'}${b?`<span class="chip bid">הצעה הכי גבוהה: ${nis(b.price)} (${nm(b.by)})</span>`:''}${a.status==='dead'?'<span class="chip bad">יצא</span>':a.status!=='online'?'<span class="chip bad">לא עונה</span>':''}</div></button>`}).join('')||'<div class="empty">עוד אין מוצרים</div>';
+  $('flt').innerHTML=sel?`מציג רק את ${nm(sel)} · <a href="#" id="clr">הצגת הכול</a>`:'';
 
-    $('joinbox').style.display=s.status==='lobby'?'':'none';
-  const od=Object.entries(s.orders||{}).filter(([k,o])=>o.status==='open'),tr=s.trades||[];$('mkc').textContent=tr.length+' עסקאות';
-  const first={};Object.values(s.orders||{}).forEach(o=>{if(o.side==='sell'&&!(o.item in first))first[o.item]=o.price});
-    $('mk').innerHTML=`<b>הצעות פתוחות (${od.length})</b><table class="tbl">${od.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${esc(A[o.by]?.name||o.by)}</td><td class="${o.side}">${o.side==='sell'?'מוכר':'קונה'}</td><td>${esc(o.item)}</td><td>${o.side==='sell'&&first[o.item]!==o.price?`<s style="color:var(--mute)">${money(first[o.item])}</s> `:''}${money(o.price)}</td></tr>`).join('')||'<tr><td>אין</td></tr>'}</table>
-    <b style="display:block;margin-top:14px">עסקאות (${tr.length})</b><table class="tbl">${tr.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.item)}</td><td>${esc(A[x.seller]?.name||x.seller)} ← ${esc(A[x.buyer]?.name||x.buyer)}</td><td>${money(x.price)}</td></tr>`).join('')||'<tr><td>עדיין אין</td></tr>'}</table>`;
-  $('evc').textContent=evs.length;
-  $('ev').innerHTML=evs.length?evs.slice().reverse().map(e=>{const dm=e.kind=='dm';
-    return `<div class="ev ${dm?'dm':''} ${e.kind=='finish'?'fin':''}"><code>${esc(e.kind)}</code><span>${esc(A[e.agent]?.name||e.agent||'')} ${evText(e)}${dm?'→ '+esc(e.to)+' (תוכן חסוי)':''}${esc(e.reason||'')}</span></div>`}).join('')
-    :'<div class="empty">היומן ריק</div>';
+  const r=s.result;$('resbox').classList.toggle('on',!!r);
+  if(r){$('win').textContent=`סיכום: ${r.trades.length} עסקאות`;
+    $('sc').innerHTML=`<table><tr><th>סוכן</th><th>מוצר</th><th>מחיר פתיחה</th><th>נמכר ב-</th><th>קנה</th><th>שילם</th></tr>${Object.values(r.scores).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.item)}</td><td>${nis(x.first_price)}</td><td>${x.sold_for?nis(x.sold_for):'לא נמכר'}</td><td>${x.bought?esc(x.bought):'לא קנה'}</td><td>${nis(x.paid)}</td></tr>`).join('')}</table>`}
+  if($('raw').parentNode.open)$('raw').textContent=JSON.stringify({...s,events:EV},null,2)}
 
-  const rb=$('resbox');
-  if(s.result){rb.classList.add('on');
-    const r=s.result;
-    $('win').innerHTML=`<div class="win"><h4>🏆 השוק נסגר: ${(r.trades||[]).length} עסקאות</h4><p>${esc(WHY[r.reason]||r.reason||'')}</p></div>`;
-    $('sc').innerHTML=`<table class="tbl"><tr><th>סוכן</th><th>מוצר</th><th>מחיר פתיחה</th><th>נמכר ב-</th><th>קנה</th><th>שילם</th></tr>${Object.values(r.scores||{}).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.item??'')}</td><td>${money(x.first_price??'—')}</td><td>${money(x.sold_for??'לא נמכר')}</td><td>${esc(x.bought??'לא קנה')}</td><td>${money(x.paid??'—')}</td></tr>`).join('')}</table>`;
-    $('res').textContent=JSON.stringify(r,null,2);
-  }else{rb.classList.remove('on');$('res').textContent='';$('sc').innerHTML='';}
-}
+document.addEventListener('click',e=>{const a=e.target.closest('.ag');if(a){sel=sel===a.dataset.k?null:a.dataset.k}else if(e.target.id==='clr'){e.preventDefault();sel=null}else return;render();drawFeed(true)});
+$('raw').parentNode.addEventListener('toggle',render);
 
-async function tick(){let s;
-  if(KEY&&state&&state.status=='running'&&!busy){busy=true;try{s=await (await fetch(`/api/rooms/${CODE}/step`,{method:'POST',headers:{Authorization:'Bearer '+KEY}})).json()}finally{busy=false}}
-  else s=await (await fetch(`/api/rooms/${CODE}`)).json();
-  state=s;render(s);}
-async function loop(){try{await tick()}catch(e){}setTimeout(loop,state&&state.status=='running'?300:1500)}loop();
+/* ---- data: the page keeps the events it has and asks only for newer ones ---- */
+function take(s,after){
+  const total=s.events_total??after+s.events.length;
+  if(after>EV.length||total<EV.length)return;                       // an older answer that arrived late
+  EV=EV.slice(0,after).concat(s.events);S=s;render();drawFeed()}
+async function call(path,opt){const after=EV.length,r=await fetch(`${API}${path}?after=${after}`,opt);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.status);const s=await r.json();netErr=false;take(s,after)}
+async function poll(){try{await call('')}catch(e){netErr=true;if(S)render();else $('now').textContent=e.message==='room not found'?'לא נמצאה זירה עם הקוד הזה':'אין כרגע קשר עם הזירה, מנסה שוב…'}setTimeout(poll,S?.status==='running'?1000:2000)}
+async function drive(){if(S?.status==='running'&&!paused){try{await call('/step',{method:'POST',...AUTH})}catch(e){$('ainfo').textContent='התור לא הושלם: '+e.message}}setTimeout(drive,+$('sp').value)}
+poll();if(KEY)drive();
+
+async function go(){const r=await fetch(API+'/start',{method:'POST',...AUTH});$('ainfo').textContent=r.ok?'':(await r.json().catch(()=>({}))).detail||'ההתחלה נכשלה'}
+async function copyLink(){const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);$('ainfo').textContent='הקישור הועתק, בלי מפתח המרצה'}catch(e){$('ainfo').textContent=u}}
+async function joinAgent(){const m=$('jmsg'),say=(t,c='')=>{m.className='msg2 '+c;m.textContent=t};say('בודקת חיבור…');$('jb').disabled=true;
+  try{const r=await fetch(API+'/agents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value.trim(),goals:{sell_item:$('g_sell_item').value,sell_description:$('g_sell_description').value}})});
+    const d=await r.json().catch(()=>({}));if(r.ok){say('הסוכן חובר בהצלחה','ok');['jn','ju','jt','g_sell_item','g_sell_description'].forEach(k=>$(k).value='')}else say(typeof d.detail==='string'?d.detail:'שגיאה '+r.status,'err')}
+  catch(e){say('אין קשר עם הזירה, נסי שוב','err')}finally{$('jb').disabled=false}}
 </script>
 </body>
 </html>

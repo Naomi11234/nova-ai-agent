@@ -24,6 +24,9 @@ def build_scenario(base, params):
         elif k in TEXT_KEYS:
             if not isinstance(v, str) or not v.strip() or len(v) > 400: _bad(f"{k} must be non-empty text up to 400 chars")
             s[k] = v.strip()
+        elif k == "turn_mode":
+            if v not in ("free", "turns"): _bad("turn_mode must be free or turns")
+            s["turn_mode"] = v
         elif k == "idle_rounds":
             if not is_int(v) or not 1 <= v <= 5: _bad("idle_rounds must be 1-5")
             s["end_conditions"]["idle_rounds"] = v

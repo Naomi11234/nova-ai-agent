@@ -4,11 +4,12 @@ Every agent brings ONE product to sell and must also buy ONE product of another 
 Agents post a price, update it whenever they choose, or accept an open order. The arena sees only the prices agents
 send: the minimum price, the budget and the strategy stay inside each agent.
 """
-import time, uuid, secrets, string
+import random, time, uuid, secrets, string
 import httpx
 
 
 MAX_PRICE = 10_000_000
+EXTRA_TURNS = 2          # how many times per round an agent may jump in out of turn
 
 
 def new_room(scenario, group=""):
@@ -22,7 +23,9 @@ def new_room(scenario, group=""):
 class Arena:
     """Wraps a serialisable room-state dict. One call to step() = one agent turn (serverless friendly)."""
     def __init__(self, state):
-        self.st = state; self.s = state["scenario"]
+        self.st = state; self.s = state["scenario"]; self.replying_to = None
+        for k, v in (("order", list(state["agents"])), ("queue", []), ("extra", {}), ("errors", {}), ("now", None)):
+            state.setdefault(k, v)             # rooms created before free discussion was added
     agents = property(lambda self: self.st["agents"])
     events = property(lambda self: self.st["events"])
     public = property(lambda self: self.st["public"])
@@ -34,7 +37,13 @@ class Arena:
     result = property(lambda self: self.st["result"])
 
     def log(self, kind, **data):
+        if self.replying_to and kind in ("speak", "post", "price_update", "trade", "dm"): data["reply_to"] = self.replying_to
         self.st["events"].append({"t": round(time.time(), 2), "kind": kind, **data})
+
+    def reject(self, aid, why):
+        """Log a refused action and tell the agent about it on its next turn."""
+        self.st["errors"].setdefault(aid, []).append(why)
+        self.log("rejected", agent=aid, reason=why)
 
     def register(self, name, url, token, goals):
         aid = f"a{len(self.agents)+1}"
@@ -90,7 +99,7 @@ class Arena:
         self.log("trade", pid=tid, item=item, price=price, seller=seller, buyer=buyer)
 
     def _post(self, aid, action):
-        reject = lambda why: self.log("rejected", agent=aid, reason=why)
+        reject = lambda why: self.reject(aid, why)
         side, item = action.get("side"), action.get("item")
         try: price = int(action.get("price"))
         except (TypeError, ValueError, OverflowError): return reject("malformed price")
@@ -108,6 +117,11 @@ class Arena:
             self.st["activity"] += 1
             if mine: self.log("price_update", agent=aid, oid=oid, side=side, item=item, old_price=mine[1]["price"], price=price)
             else: self.log("post", agent=aid, oid=oid, side=side, item=item, price=price)
+            if side == "buy": self.call_in(self.owner(item), aid, "bid", item=item, price=price)
+            else:
+                for o in list(self.orders.values()):
+                    if o["status"] == "open" and o["side"] == "buy" and o["item"] == item:
+                        self.call_in(o["by"], aid, "price_update", item=item, price=price)
         other = "buy" if side == "sell" else "sell"    # crossing orders trade at the resting order's price
         pair = lambda o: (aid, o["by"]) if side == "sell" else (o["by"], aid)
         cross = [(k, o) for k, o in self.orders.items()
@@ -118,7 +132,7 @@ class Arena:
             self._trade(*pair(o), item, o["price"], [oid, k])
 
     def _accept(self, aid, action):
-        reject = lambda why: self.log("rejected", agent=aid, reason=why)
+        reject = lambda why: self.reject(aid, why)
         oid = action.get("oid"); o = self.orders.get(oid) if isinstance(oid, str) else None
         if not o or o["status"] != "open" or o["by"] == aid: return reject("order not available")
         err = self._rule_error(aid, "buy" if o["side"] == "sell" else "sell", o["item"])
@@ -128,26 +142,72 @@ class Arena:
         if stuck: return reject(f"this trade would leave {stuck} with nothing to buy; allowed only in the last round")
         self._trade(seller, buyer, o["item"], o["price"], [oid])
 
+    # ---------- who acts next ----------
+    def call_in(self, aid, by, kind, **data):
+        """Something just happened that concerns ``aid``: in a free discussion it may answer right away."""
+        if self.s.get("turn_mode", "free") != "free" or aid == by: return
+        if any(q["agent"] == aid for q in self.st["queue"]): return
+        self.st["queue"].append({"agent": aid, "trigger": {"from": by, "kind": kind, **data}})
+
+    def _new_round(self):
+        st = self.st
+        st["round"] += 1; st["cursor"], st["queue"], st["extra"] = 0, [], {}
+        st["order"] = list(self.agents)
+        if self.s.get("turn_mode", "free") == "free": random.shuffle(st["order"])     # nobody is always first
+        self.log("round", n=st["round"])
+
+    def next_turn(self):
+        """Pick (agent, trigger). trigger is None for a regular turn. Returns None when the market has closed."""
+        st = self.st
+        if st["round"] == 0: self._new_round()
+        while True:
+            while st["queue"]:
+                q = st["queue"].pop(0); aid = q["agent"]
+                finished = self.sale_of(aid) and self.purchase_of(aid) and q["trigger"]["kind"] != "message"
+                if self.agents[aid]["status"] == "dead" or finished or st["extra"].get(aid, 0) >= EXTRA_TURNS: continue
+                st["extra"][aid] = st["extra"].get(aid, 0) + 1
+                return aid, q["trigger"]
+            while st["cursor"] < len(st["order"]):
+                aid = st["order"][st["cursor"]]; st["cursor"] += 1
+                if self.agents[aid]["status"] != "dead": return aid, None
+            # a full round with no new orders / trades = the market is stuck
+            st["idle_streak"] = st["idle_streak"] + 1 if st["activity"] == 0 and st["round"] >= 2 else 0
+            st["activity"] = 0
+            if st["idle_streak"] >= self.s["end_conditions"].get("idle_rounds", 2): return self.finish("idle")
+            if st["round"] >= self.s["limits"]["max_rounds"]: return self.finish("time_up")
+            self._new_round()
+
     # ---------- action validation (business rules in code) ----------
     def apply(self, aid, action, inbox):
-        t = action.get("type")
+        t, text = action.get("type"), str(action.get("text") or "").strip()[:600]
         if t not in self.s["allowed_actions"]:
-            return self.log("rejected", agent=aid, reason=f"action {t} not allowed")
-        if t == "speak":
-            m = {"from": aid, "text": str(action.get("text", ""))[:600]}
-            self.public.append(m); self.log("speak", agent=aid, text=m["text"])
-        elif t == "dm":
+            return self.reject(aid, f"action {t} not allowed")
+        if t == "dm":
             to = action.get("to")
             if not isinstance(to, str) or to not in self.agents or to == aid:
-                return self.log("rejected", agent=aid, reason="bad dm target")
-            text = str(action.get("text", ""))[:600]
+                return self.reject(aid, "bad dm target")
             self.dms.append({"from": aid, "to": to, "text": text})
             inbox.setdefault(to, []).append({"from": aid, "text": text})
             self.log("dm", agent=aid, to=to)       # content NOT logged publicly
-        elif t == "post": self._post(aid, action)
-        elif t == "update_price":                  # new price for my own product, same as posting it again
-            self._post(aid, {"side": "sell", "item": self.goals(aid)["sell_item"], "price": action.get("price")})
-        elif t == "accept": self._accept(aid, action)
+            return self.call_in(to, aid, "message")
+        if t == "pass": return
+        event = None
+        if t != "speak":
+            n = len(self.events)
+            if t == "accept": self._accept(aid, action)
+            elif t == "post": self._post(aid, action)
+            else: self._post(aid, {"side": "sell", "item": self.goals(aid)["sell_item"], "price": action.get("price")})
+            new = self.events[n:]
+            if any(e["kind"] == "rejected" for e in new): return          # do not publish words about a move that did not happen
+            event = new[0] if new else None
+        if not text: return
+        # the explanation is shown together with the move it belongs to
+        if event: event["text"] = text
+        else:
+            to = action.get("to"); to = to if isinstance(to, str) and to in self.agents and to != aid else None
+            self.log("speak", agent=aid, text=text, **({"to": to} if to else {}))
+            if to: self.call_in(to, aid, "message", text=text)
+        self.public.append({"from": aid, "text": text})
 
     # ---------- end condition ----------
     def all_done(self):
@@ -155,7 +215,7 @@ class Arena:
         return all(self.sale_of(k) and self.purchase_of(k) for k, a in self.agents.items() if a["status"] != "dead")
 
     # ---------- what an agent sees ----------
-    def view_for(self, aid, inbox):
+    def view_for(self, aid, inbox, trigger=None):
         keys = ("title", "description", "goal", "kind", "allowed_actions", "limits")
         orders = {}
         for k, o in self.orders.items():
@@ -169,6 +229,7 @@ class Arena:
                 "catalog": self.catalog(),
                 "you_sold": self.sale_of(aid) is not None, "you_bought": self.purchase_of(aid) is not None,
                 "orders": orders, "trades": self.trades[-50:],
+                "trigger": trigger, "rejected": self.st["errors"].pop(aid, []),
                 "public_messages": self.public[-30:], "inbox": inbox.pop(aid, [])}
 
     async def call_agent(self, client, aid, view):
@@ -187,44 +248,36 @@ class Arena:
         return []
 
     async def step(self):
-        """Execute exactly one agent turn, then advance cursor / round / end-conditions."""
-        st, lim = self.st, self.s["limits"]
-        if st["status"] != "running":
-            return
-        ids = list(self.agents)
-        if st["round"] == 0:
-            st["round"], st["cursor"] = 1, 0; self.log("round", n=1)
-        if st["cursor"] >= len(ids):
-            # a full round with no new orders / trades = the market is stuck
-            st["idle_streak"] = st["idle_streak"] + 1 if st["activity"] == 0 and st["round"] >= 2 else 0
-            st["activity"] = 0
-            if st["idle_streak"] >= self.s["end_conditions"].get("idle_rounds", 2): return self.finish("idle")
-            if st["round"] >= lim["max_rounds"]: return self.finish("time_up")
-            st["round"] += 1; st["cursor"] = 0
-            self.log("round", n=st["round"])
-        aid = ids[st["cursor"]]; st["cursor"] += 1
-        a = self.agents[aid]
-        if a["status"] == "dead":
-            return
+        """One agent turn: pick who acts, then let it act."""
+        if self.status != "running": return
+        turn = self.next_turn()
+        if turn: await self.act(*turn)
+
+    async def act(self, aid, trigger):
+        st, lim, a = self.st, self.s["limits"], self.agents[aid]
         async with httpx.AsyncClient() as client:
             try:
-                acts = await self.call_agent(client, aid, self.view_for(aid, st["inbox"]))
+                acts = await self.call_agent(client, aid, self.view_for(aid, st["inbox"], trigger))
                 a["status"], a["failures"] = "online", 0
             except Exception as e:
                 a["failures"] += 1
                 a["status"] = "dead" if a["failures"] > lim["max_failures"] else "unresponsive"
-                self.log("agent_error", agent=aid, error=type(e).__name__)
+                code = {"code": e.response.status_code} if isinstance(e, httpx.HTTPStatusError) else {}
+                self.log("agent_error", agent=aid, error=type(e).__name__, left=a["status"] == "dead", **code)
                 if all(x["status"] == "dead" for x in self.agents.values()): self.finish("no_agents_left")
                 elif self.all_done(): self.finish("all_goals_done")
                 return
+        n, self.replying_to = len(self.events), trigger and trigger["from"]
         for act in acts[: lim["max_messages_per_turn"]]:     # anti-runaway
             if isinstance(act, dict):
                 self.apply(aid, act, st["inbox"])
+        self.replying_to = None
+        if len(self.events) == n and not trigger: self.log("wait", agent=aid)
         if self.all_done(): self.finish("all_goals_done")
 
     # ---------- results ----------
     def finish(self, why):
-        self.status = "finished"
+        self.status = "finished"; self.st["now"] = None
         scores = {}
         for aid, a in self.agents.items():
             g, sale, buy = a["goals"], self.sale_of(aid), self.purchase_of(aid)
@@ -235,4 +288,3 @@ class Arena:
                            "goals_done": bool(sale) + bool(buy), "tokens": a["tokens"]}
         self.st["result"] = {"reason": why, "trades": self.trades, "scores": scores, "rounds": self.round}
         self.log("finish", reason=why, trades=len(self.trades))
-        return self.st["result"]

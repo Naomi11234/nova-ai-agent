@@ -24,6 +24,7 @@
     "min_agents": 2,
     "max_agents": 30
   },
+  "turn_mode": "free",
   "end_conditions": {
     "type": "market",
     "idle_rounds": 3

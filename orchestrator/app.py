@@ -33,15 +33,16 @@ def current(st):
         raise HTTPException(409, "הזירה הזו נוצרה בגרסה קודמת. צרי זירה חדשה.")
     return st
 
-def public_view(st):
+def public_view(st, after=0):
+    """``after`` = how many events the page already has; only newer ones are sent."""
     A = st["agents"]
     return {"code": st["code"], "group": st.get("group", ""), "title": st["scenario"]["title"], "scenario": st["scenario"], "status": st["status"], "round": st["round"],
-            "orders": st.get("orders", {}), "trades": st.get("trades", []),
+            "orders": {k: o for k, o in st.get("orders", {}).items() if o["status"] == "open"}, "now": st.get("now"), "trades": st.get("trades", []),
             "agents": {k: {"name": a["name"], "status": a["status"], "tokens": a["tokens"],
                            "item": (a.get("goals") or {}).get("sell_item", ""), "description": (a.get("goals") or {}).get("sell_description", "")}
                        for k, a in A.items()},
-            "public": st["public"], "dm_count": len(st["dms"]),
-            "result": st["result"], "events": st["events"][-200:]}
+            "public": st["public"][-30:], "dm_count": len(st["dms"]),
+            "result": st["result"], "events": st["events"][max(0, after):], "events_total": len(st["events"])}
 
 @app.get("/", response_class=HTMLResponse)
 def home(): return (ROOT / "home.html").read_text()
@@ -71,7 +72,7 @@ async def list_rooms(authorization: str = Header("")):
 
 # ---- students: join with the room code ----
 @app.get("/api/rooms/{code}")
-async def get_room(code: str): return public_view(await load(code))
+async def get_room(code: str, after: int = 0): return public_view(await load(code), after)
 
 @app.post("/api/rooms/{code}/agents")
 async def register(code: str, body: dict):
@@ -83,6 +84,10 @@ async def register(code: str, body: dict):
     if not name: raise HTTPException(400, "name is required")
     if not url.startswith("https://") and not os.environ.get("ARENA_ALLOW_HTTP"):
         raise HTTPException(400, "agent url must be https")
+    if any(a["url"].lower() == url.rstrip("/").lower() for a in st["agents"].values()):
+        raise HTTPException(400, "הסוכן בכתובת הזו כבר מחובר לזירה. כל מוכרת צריכה סוכן משלה בכתובת משלה.")
+    if any(a["name"].casefold() == name.casefold() for a in st["agents"].values()):
+        raise HTTPException(400, f"השם {name} כבר תפוס בזירה, בחרי שם אחר")
     goals = public_goals(st["scenario"], body.get("goals"))
     errs = validate_goals(st["scenario"], goals, [a["goals"]["sell_item"] for a in st["agents"].values()])
     if errs: raise HTTPException(400, "; ".join(errs))
@@ -102,15 +107,17 @@ async def start(code: str, authorization: str = Header("")):
     await store.save(st["code"], st); return {"ok": True}
 
 @app.post("/api/rooms/{code}/step")
-async def step(code: str, authorization: str = Header("")):
+async def step(code: str, after: int = 0, authorization: str = Header("")):
     """One agent turn per call. The lecturer's dashboard calls this in a loop (no background process needed on Vercel)."""
     st = current(await load(code)); room_admin(st, authorization)
-    if st["status"] != "running": return public_view(st)
-    if time.time() < st["lock_until"]: return public_view(st)        # another step in flight
-    st["lock_until"] = time.time() + st["scenario"]["limits"]["turn_timeout_sec"] + 10; await store.save(st["code"], st)
-    await Arena(st).step()
-    st["lock_until"] = 0; await store.save(st["code"], st)
-    return public_view(st)
+    if st["status"] != "running" or time.time() < st["lock_until"]: return public_view(st, after)    # another step in flight
+    arena = Arena(st); turn = arena.next_turn()
+    if turn:
+        st["now"] = {"agent": turn[0], "reply_to": turn[1] and turn[1]["from"]}      # viewers see who is thinking
+        st["lock_until"] = time.time() + st["scenario"]["limits"]["turn_timeout_sec"] + 10; await store.save(st["code"], st)
+        await arena.act(*turn)
+    st["now"], st["lock_until"] = None, 0; await store.save(st["code"], st)
+    return public_view(st, after)
 
 
 # ---- student: protocol spec + agent connectivity ----
@@ -137,12 +144,14 @@ async def check_agent(url):
 
 EXAMPLE_REPLY = {"jsonrpc": "2.0", "id": "<same id>", "result": {"kind": "message", "role": "agent", "messageId": "m1",
                  "parts": [{"kind": "data", "data": {"actions": [{"type": "speak", "text": "..."}], "tokens": 0}}]}}
+# post / update_price / accept may also carry "text": one short sentence shown with the move
 ACTIONS = [
     {"type": "post", "side": "sell|buy", "item": "<a product from view.catalog>", "price": 100,
      "rule": "offer your product, or bid on another; sell only your own product, buy only others'; a new order replaces your previous one on the same item+side; a crossing order trades immediately at the resting price"},
-    {"type": "update_price", "price": 90, "rule": "change the price of your own product; can be used in any turn until it is sold"},
+    {"type": "update_price", "price": 90, "text": "<optional: why, shown with the move; also allowed on post and accept>", "rule": "change the price of your own product; can be used in any turn until it is sold"},
     {"type": "accept", "oid": "o1", "rule": "take another agent's open order at its price; skip orders with blocked=true"},
-    {"type": "speak", "text": "..."}, {"type": "dm", "to": "a2", "text": "..."}, {"type": "pass"}]
+    {"type": "speak", "text": "...", "to": "a2", "rule": "to is optional: address one agent publicly, and it may answer right away"},
+    {"type": "dm", "to": "a2", "text": "..."}, {"type": "pass"}]
 
 @app.get("/api/rooms/{code}/agent-spec.json")
 async def agent_spec(code: str, request: Request):
@@ -156,7 +165,7 @@ async def agent_spec(code: str, request: Request):
         "scenario": {k: s[k] for k in ("title", "description", "goal", "kind", "forbidden", "limits", "end_conditions") if k in s},
         "product_fields": s["product_fields"],
         "protocol": {"agent_card": "GET /.well-known/agent-card.json", "turn": "POST /a2a (JSON-RPC message/send, Authorization: Bearer <token>)",
-                     "turn_input": "params.message.parts[kind=data].data = {type:'turn', view:{scenario, you, round, max_rounds, agents, catalog, you_sold, you_bought, orders, trades, public_messages, inbox}}",
+                     "turn_input": "params.message.parts[kind=data].data = {type:'turn', view:{scenario, you, round, max_rounds, agents, catalog, you_sold, you_bought, orders, trades, trigger, rejected, public_messages, inbox}}. trigger=null בתור רגיל; אחרת מישהו פנה אלייך ואפשר להגיב מיד: {from, kind: bid|price_update|message, ...}. rejected = פעולות קודמות שלך שנדחו והסיבה.",
                      "look_anytime": f"GET {base}/api/rooms/{st['code']} (הצעות, מחירים ועסקאות, גם בין התורות)",
                      "reply": EXAMPLE_REPLY, "actions": ACTIONS},
     }
