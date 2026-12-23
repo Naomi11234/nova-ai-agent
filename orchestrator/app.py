@@ -1,168 +1,209 @@
-import json, os, pathlib, time
-from fastapi import FastAPI, HTTPException, Header
-from fastapi.responses import HTMLResponse
-import ipaddress, urllib.parse
+import ipaddress, json, os, pathlib, time, urllib.parse, uuid
+from hmac import compare_digest
 import httpx
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from .engine import Arena, new_room
+from fastapi import FastAPI, HTTPException, Header, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from .engine import Arena, new_room, pair_key
 from .store import make_store
 from .validation import build_scenario
 
 ROOT = pathlib.Path(__file__).parent
-MARKET = json.loads((ROOT.parent / "scenarios" / "market.json").read_text())      # the only scenario of this arena
+MARKET = json.loads((ROOT.parent / "scenarios" / "market.json").read_text(encoding="utf-8"))
 app = FastAPI(title="A2A Agent Arena")
 store = make_store()
 
 def master(auth):
     tok = os.environ.get("ARENA_ADMIN_TOKEN")
-    if not tok or auth != f"Bearer {tok}":
+    if not tok or not compare_digest(auth.encode(), f"Bearer {tok}".encode()):
         raise HTTPException(401, "lecturer token required")
+
+def is_current(st): return st["scenario"].get("id") == MARKET["id"]
 
 async def load(code):
     st = await store.get(code.upper())
     if not st: raise HTTPException(404, "room not found")
     return st
 
-def room_admin(st, auth):
-    if auth != f"Bearer {st['admin_key']}": raise HTTPException(401, "room admin key required")
-
-def current(st):
-    """Rooms created before the arena became market-only stay readable but cannot be played."""
-    if st["scenario"].get("id") != MARKET["id"]:
-        raise HTTPException(409, "הזירה הזו נוצרה בגרסה קודמת. צרי זירה חדשה.")
+async def current(code):
+    st = await load(code)
+    if not is_current(st): raise HTTPException(409, "הזירה הזו נוצרה בגרסה קודמת. צרי זירה חדשה.")
     return st
 
+def room_admin(st, auth):
+    if not compare_digest(auth.encode(), f"Bearer {st['admin_key']}".encode()): raise HTTPException(401, "room admin key required")
+
+def base_url(request):
+    h = request.headers
+    return f"{h.get('x-forwarded-proto', request.url.scheme).split(',')[0]}://{h.get('x-forwarded-host', h.get('host', ''))}"
+
 def public_view(st, after=0):
-    """``after`` = how many events the page already has; only newer ones are sent."""
-    A = st["agents"]
-    return {"code": st["code"], "group": st.get("group", ""), "title": st["scenario"]["title"], "scenario": st["scenario"], "status": st["status"], "round": st["round"],
-            "orders": {k: o for k, o in st.get("orders", {}).items() if o["status"] == "open"}, "now": st.get("now"), "trades": st.get("trades", []),
-            "agents": {k: {"name": a["name"], "status": a["status"], "tokens": a["tokens"],
-                           "item": (a.get("goals") or {}).get("sell_item", "") if any(o["by"] == k and o["side"] == "sell" for o in st.get("orders", {}).values()) else "", "description": (a.get("goals") or {}).get("sell_description", "")}
-                       for k, a in A.items()},
-            "public": st["public"][-30:], "dm_count": len(st["dms"]),
-            "result": st["result"], "events": st["events"][max(0, after):], "events_total": len(st["events"])}
+    """``after`` = how many events the page already has; only newer ones are sent. Never includes addresses, tokens or keys."""
+    out = {"code": st["code"], "group": st.get("group", ""), "status": st["status"], "round": st["round"]}
+    if not is_current(st): return {**out, "legacy": True}
+    a = Arena(st)
+    return {**out, "limits": st["scenario"]["limits"], "now": st["now"], "result": st["result"], "trades": st["trades"],
+            "agents": {k: a.public_agent(k) for k in st["agents"]},
+            "events": st["events"][max(0, after):], "events_total": len(st["events"])}
 
 @app.get("/", response_class=HTMLResponse)
-def home(): return (ROOT / "home.html").read_text()
+def home(): return (ROOT / "home.html").read_text(encoding="utf-8")
 
 @app.get("/room/{code}", response_class=HTMLResponse)
-def room_page(code: str): return (ROOT / "dashboard.html").read_text()
+def room_page(code: str): return (ROOT / "dashboard.html").read_text(encoding="utf-8")
 
 # ---- lecturer: create / list rooms ----
 @app.post("/api/rooms")
 async def create_room(body: dict | None = None, authorization: str = Header("")):
     master(authorization)
     body = body or {}
-    if "scenario" in body or body.get("scenario_id", "market") != "market":
-        raise HTTPException(400, "this arena runs the market scenario only")
-    scenario = build_scenario(MARKET, body.get("params"))
-    st = new_room(scenario, str(body.get("group", ""))[:60])
-    await store.save(st["code"], st)
+    st = new_room(build_scenario(MARKET, body.get("params")), str(body.get("group", ""))[:60])
+    await store.create(st["code"], st)
     return {"code": st["code"], "admin_key": st["admin_key"], "join_url": f"/room/{st['code']}"}
 
 @app.get("/api/market")
-def market_defaults():
-    return {"title": MARKET["title"], "description": MARKET["description"], "defaults": MARKET["limits"]}
+def market_defaults(): return {"title": MARKET["title"], "description": MARKET["description"], "defaults": MARKET["limits"]}
 
 @app.get("/api/rooms")
 async def list_rooms(authorization: str = Header("")):
     master(authorization); return await store.list()
 
-# ---- students: join with the room code ----
 @app.get("/api/rooms/{code}")
 async def get_room(code: str, after: int = 0): return public_view(await load(code), after)
 
+# ---- students: connect an agent ----
+def _private_host(host):
+    if host in ("localhost", "") or host.endswith((".local", ".internal", ".localhost")): return True
+    try: return not ipaddress.ip_address(host).is_global
+    except ValueError: return False
+
+def rpc(data, text=""):
+    parts = ([{"kind": "text", "text": text}] if text else []) + [{"kind": "data", "data": data}]
+    return {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "message/send",
+            "params": {"message": {"kind": "message", "role": "user", "messageId": str(uuid.uuid4()), "parts": parts}}}
+
+async def send(endpoint, token, code, data, timeout):
+    async with httpx.AsyncClient(timeout=timeout) as c:
+        r = await c.post(endpoint, json=rpc({"room": code, "from": "arena", **data}), headers={"Authorization": f"Bearer {pair_key(token, code, 'arena')}"})
+        r.raise_for_status()
+        if not isinstance(r.json(), dict) or "result" not in r.json(): raise ValueError("no result")
+
+async def check_agent(url, token, code):
+    """The agent must have a valid Agent Card and accept the arena's key. Returns the address that receives messages."""
+    local = bool(os.environ.get("ARENA_ALLOW_HTTP")); host = urllib.parse.urlparse(url).hostname or ""
+    if not local and (not url.startswith("https://") or _private_host(host)): raise HTTPException(400, "כתובת הסוכן צריכה להיות ציבורית ולהתחיל ב-https://")
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.get(url + "/.well-known/agent-card.json"); r.raise_for_status(); card = r.json()
+        if not card["name"]: raise ValueError
+    except Exception:
+        raise HTTPException(400, f"לא נמצא כרטיס סוכן תקין בכתובת {url}/.well-known/agent-card.json. בדקי שהסוכן פרוס ופתוח לכולם.")
+    endpoint = card.get("url")
+    parsed = urllib.parse.urlparse(endpoint if isinstance(endpoint, str) else "")
+    if parsed.hostname != host or not (parsed.scheme == "https" or local): raise HTTPException(400, "בכרטיס הסוכן חסר שדה url תקין: הכתובת המלאה שמקבלת הודעות, באותו אתר של הסוכן")
+    try: await send(endpoint, token, code, {"type": "ping", "to": "you"}, 20)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code in (401, 403): raise HTTPException(400, "הסוכן דחה את ה-Token. בדקי שהוא זהה ל-AGENT_TOKEN שהוגדר ב-Vercel, ושפרסת מחדש אחרי ההגדרה.")
+        raise HTTPException(400, f"הסוכן החזיר שגיאה {e.response.status_code} להודעת בדיקה (ping)")
+    except Exception: raise HTTPException(400, "הסוכן לא ענה כמו שצריך להודעת בדיקה (ping)")
+    return endpoint
+
 @app.post("/api/rooms/{code}/agents")
 async def register(code: str, body: dict):
-    st = current(await load(code))
-    if st["status"] != "lobby": raise HTTPException(409, "discussion already started")
-    lim = st["scenario"]["limits"]
-    if len(st["agents"]) >= lim.get("max_agents", 30): raise HTTPException(409, "room full")
-    name, url = str(body.get("name", "")).strip()[:40], str(body.get("url", "")).strip()
-    if not name: raise HTTPException(400, "name is required")
-    if not url.startswith("https://") and not os.environ.get("ARENA_ALLOW_HTTP"):
-        raise HTTPException(400, "agent url must be https")
-    if any(a["url"].lower() == url.rstrip("/").lower() for a in st["agents"].values()):
-        raise HTTPException(400, "הסוכן בכתובת הזו כבר מחובר לזירה. כל מוכרת צריכה סוכן משלה בכתובת משלה.")
-    if any(a["name"].casefold() == name.casefold() for a in st["agents"].values()):
-        raise HTTPException(400, f"השם {name} כבר תפוס בזירה, בחרי שם אחר")
-    await check_agent(url)
-    aid = Arena(st).register(name, url, body.get("token", ""))
-    await store.save(st["code"], st)
+    st = await current(code)
+    name, url, token = " ".join(str(body.get("name", "")).split())[:40], str(body.get("url", "")).strip().rstrip("/"), str(body.get("token", "")).strip()
+    if not name or not url or not token: raise HTTPException(400, "צריך למלא שם סוכן, כתובת ו-Token")
+
+    def problem(st):
+        if st["status"] != "lobby": return "הדיון כבר התחיל"
+        if len(st["agents"]) >= st["scenario"]["limits"]["max_agents"]: return "הזירה מלאה"
+        if any(a["name"].casefold() == name.casefold() for a in st["agents"].values()): return f"השם {name} כבר תפוס בזירה, בחרי שם אחר"
+    if problem(st): raise HTTPException(409, problem(st))
+    endpoint = await check_agent(url, token, st["code"])
+
+    def add(st):
+        why = problem(st)
+        if not why and any(a["endpoint"] == endpoint for a in st["agents"].values()): why = "הסוכן הזה כבר מחובר לזירה. כל סטודנטית צריכה סוכן משלה בכתובת משלה."
+        return (None, why) if why else (Arena(st).register(name, endpoint, token), None)
+    _, (aid, why) = await store.mutate(st["code"], add)
+    if why: raise HTTPException(409, why)
     return {"agent_id": aid}
+
+# ---- agents: briefing, and a copy of every message they send ----
+@app.get("/api/rooms/{code}/briefing")
+async def briefing(code: str, me: str, request: Request, authorization: str = Header("")):
+    st = await current(code); a = st["agents"].get(me)
+    if not a or not compare_digest(authorization.encode(), f"Bearer {pair_key(a['token'], st['code'], 'arena')}".encode()): raise HTTPException(401, "bad key")
+    return Arena(st).briefing(me, base_url(request))
+
+@app.post("/api/rooms/{code}/a2a")
+async def receive(code: str, body: dict, authorization: str = Header("")):
+    st = await current(code)
+    try:
+        message = body["params"]["message"]; parts = message["parts"]
+        data = next(p["data"] for p in parts if p.get("kind") == "data"); sender = str(data["from"])
+        text = " ".join(str(p.get("text", "")) for p in parts if p.get("kind") == "text")
+    except (KeyError, TypeError, StopIteration, AttributeError): raise HTTPException(400, "expected an A2A message with a data part that has type and from")
+    if sender not in st["agents"] or not compare_digest(authorization.encode(), f"Bearer {pair_key(st['secret'], st['code'], sender)}".encode()):
+        raise HTTPException(401, "bad key")
+    if body.get("method") != "message/send": return {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32601, "message": "Method not found"}}
+    mid = f"{sender}:{str(message.get('messageId') or '')[:80]}" if message.get("messageId") else None
+    _, why = await store.mutate(st["code"], lambda s: Arena(s).receive(sender, data, text, mid))
+    reply = {"type": "ack", "ok": why is None, **({"reason": why} if why else {})}
+    return {"jsonrpc": "2.0", "id": body.get("id"), "result": {"kind": "message", "role": "agent", "messageId": str(uuid.uuid4()), "parts": [{"kind": "data", "data": reply}]}}
 
 # ---- lecturer: run the room ----
 @app.post("/api/rooms/{code}/start")
 async def start(code: str, authorization: str = Header("")):
-    st = current(await load(code)); room_admin(st, authorization)
-    if st["status"] != "lobby": raise HTTPException(409, "already started")
-    need = st["scenario"]["limits"].get("min_agents", 2)
-    if len(st["agents"]) < need: raise HTTPException(400, f"need at least {need} agents")
-    st["status"] = "running"; Arena(st).log("start")
-    await store.save(st["code"], st); return {"ok": True}
+    st = await current(code); room_admin(st, authorization)
+    def go(st):
+        need = st["scenario"]["limits"]["min_agents"]
+        if st["status"] != "lobby": return "הדיון כבר התחיל"
+        if len(st["agents"]) < need: return f"צריך לפחות {need} סוכנים"
+        st["status"] = "running"; Arena(st).log("start")
+    _, why = await store.mutate(st["code"], go)
+    if why: raise HTTPException(409, why)
+    return {"ok": True}
 
 @app.post("/api/rooms/{code}/step")
-async def step(code: str, after: int = 0, authorization: str = Header("")):
-    """One agent turn per call. The lecturer's dashboard calls this in a loop (no background process needed on Vercel)."""
-    st = current(await load(code)); room_admin(st, authorization)
-    if st["status"] != "running" or time.time() < st["lock_until"]: return public_view(st, after)    # another step in flight
-    arena = Arena(st); turn = arena.next_turn()
-    if turn:
-        st["now"] = {"agent": turn[0], "reply_to": turn[1] and turn[1]["from"]}      # viewers see who is thinking
-        st["lock_until"] = time.time() + st["scenario"]["limits"]["turn_timeout_sec"] + 10; await store.save(st["code"], st)
-        await arena.act(*turn)
-    st["now"], st["lock_until"] = None, 0; await store.save(st["code"], st)
+async def step(code: str, request: Request, after: int = 0, authorization: str = Header("")):
+    """Wake up one agent. The lecturer's page calls this in a loop (no background process needed on Vercel)."""
+    st = await current(code); room_admin(st, authorization); code = st["code"]
+
+    def begin(st):
+        if st["status"] != "running" or time.time() < st["lock_until"]: return None
+        aid = Arena(st).next_turn()
+        if aid: st["now"], st["lock_until"] = {"agent": aid}, time.time() + st["scenario"]["limits"]["turn_timeout_sec"] + 10
+        return aid
+    st, aid = await store.mutate(code, begin)
+    if not aid: return public_view(st, after)
+    a, seen, error = st["agents"][aid], len(st["events"]), None
+    try: await send(a["endpoint"], a["token"], code, {"type": "turn", "to": aid, **Arena(st).briefing(aid, base_url(request))}, st["scenario"]["limits"]["turn_timeout_sec"])
+    except httpx.HTTPStatusError as e: error = {"error": "HTTPStatusError", "code": e.response.status_code}
+    except Exception as e: error = {"error": type(e).__name__}
+
+    def end(st):
+        if st["status"] == "running": Arena(st).end_turn(aid, seen, error)
+        st["now"], st["lock_until"] = None, 0
+    st, _ = await store.mutate(code, end)
     return public_view(st, after)
 
-
-# ---- student: protocol spec + agent connectivity ----
-def _private_host(url):
-    host = urllib.parse.urlparse(url).hostname or ""
-    if host in ("localhost", "") or host.endswith(".local") or host.endswith(".internal"): return True
-    try:
-        ip = ipaddress.ip_address(host); return ip.is_private or ip.is_loopback or ip.is_link_local
-    except ValueError:
-        return False
-
-async def check_agent(url):
-    """Registration is refused unless the agent answers with a valid Agent Card."""
-    if os.environ.get("ARENA_SKIP_AGENT_CHECK"): return
-    if _private_host(url) and not os.environ.get("ARENA_ALLOW_HTTP"):
-        raise HTTPException(400, "agent url must be a public address")
-    try:
-        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as c:
-            r = await c.get(url.rstrip("/") + "/.well-known/agent-card.json"); r.raise_for_status(); card = r.json()
-    except Exception as e:
-        raise HTTPException(400, f"could not read the agent card at {url}/.well-known/agent-card.json ({type(e).__name__}). Is the agent deployed and public?")
-    if not isinstance(card, dict) or not card.get("name"):
-        raise HTTPException(400, "agent card must be a JSON object with a name")
-
-EXAMPLE_REPLY = {"jsonrpc": "2.0", "id": "<same id>", "result": {"kind": "message", "role": "agent", "messageId": "m1",
-                 "parts": [{"kind": "data", "data": {"actions": [{"type": "speak", "text": "..."}], "tokens": 0}}]}}
-# post / update_price / accept may also carry "text": one short sentence shown with the move
-ACTIONS = [
-    {"type": "post", "side": "sell|buy", "item": "<a product from view.catalog>", "price": 100,
-     "description": "<optional, on your first sell offer>", "rule": "your first sell offer announces your product (any name you like); or bid on another product. sell only your own product, buy only others'; a new order replaces your previous one on the same item+side; a crossing order trades immediately at the resting price"},
-    {"type": "update_price", "price": 90, "text": "<optional: why, shown with the move; also allowed on post and accept>", "rule": "change the price of your own product; can be used in any turn until it is sold"},
-    {"type": "accept", "oid": "o1", "rule": "take another agent's open order at its price; skip orders with blocked=true"},
-    {"type": "speak", "text": "...", "to": "a2", "rule": "to is optional: address one agent publicly, and it may answer right away"},
-    {"type": "dm", "to": "a2", "text": "..."}, {"type": "pass"}]
-
+# ---- protocol by example ----
 @app.get("/api/rooms/{code}/agent-spec.json")
 async def agent_spec(code: str, request: Request):
-    st = current(await load(code)); s = st["scenario"]
-    base = str(request.base_url).rstrip("/")
-    doc = {
-        "_readme": "מפרט החיבור לזירה. בכל תור הסוכן מקבל את כל ההצעות הפתוחות של האחרים (view.orders), מחליט לפי ההגדרות שלך, ומפרסם מחיר חדש, קונה או מוותר על התור. מה הסוכן מוכר נקבע בהצעת המכירה הראשונה שלו. איך הוא מחליט זה באחריותך: כללים, מודל שפה או אישור אנושי.",
-        "arena": {"code": st["code"], "group": st.get("group", ""), "room_page": f"{base}/room/{st['code']}",
-                  "register": {"method": "POST", "url": f"{base}/api/rooms/{st['code']}/agents",
-                               "body": {"name": "<שם הסוכן>", "url": "https://<agent>", "token": "<bearer token של הסוכן>"}}},
-        "scenario": {k: s[k] for k in ("title", "description", "goal", "kind", "forbidden", "limits", "end_conditions") if k in s},
-        "protocol": {"agent_card": "GET /.well-known/agent-card.json", "turn": "POST /a2a (JSON-RPC message/send, Authorization: Bearer <token>)",
-                     "turn_input": "params.message.parts[kind=data].data = {type:'turn', view:{scenario, you, round, max_rounds, agents, catalog, you_sold, you_bought, orders, trades, trigger, rejected, public_messages, inbox}}. trigger=null בתור רגיל; אחרת מישהו פנה אלייך ואפשר להגיב מיד: {from, kind: bid|price_update|message, ...}. rejected = פעולות קודמות שלך שנדחו והסיבה.",
-                     "look_anytime": f"GET {base}/api/rooms/{st['code']} (הצעות, מחירים ועסקאות, גם בין התורות)",
-                     "reply": EXAMPLE_REPLY, "actions": ACTIONS},
-    }
-    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="agent-spec-{st["code"]}.json"'})
+    st = await current(code); base, c = base_url(request), st["code"]
+    m = lambda **d: {"room": c, "from": "a1", **d}
+    doc = {"room_page": f"{base}/room/{c}",
+           "agent_card": "GET <agent>/.well-known/agent-card.json  (A2A 0.3.0, url = the full address that receives messages)",
+           "envelope": rpc(m(type="offer", to="all", item="גיטרה", description="אקוסטית", price=950), "למכירה גיטרה במצב מצוין"),
+           "authorization": "Bearer <key>. Incoming: key = HMAC-SHA256(AGENT_TOKEN, '<room>:<from>') as hex. Outgoing: use the key given in the briefing for each agent and for the arena.",
+           "you_receive": {"ping": "answer ack", "turn": "the arena wakes you up once a round; data holds the briefing below", "offer | sold | say": "answer ack only, never send a message because of them", "buy": "answer accept or reject"},
+           "you_send": {"offer": m(type="offer", to="all", item="גיטרה", description="אקוסטית", price=950), "new price": m(type="offer", to="all", item="גיטרה", price=900),
+                        "buy": m(type="buy", to="a2", price=400), "reject": m(type="reject", to="a2", price=400), "sold": m(type="sold", to="all", buyer="a2", price=900), "say": m(type="say", to="all")},
+           "reply_to_buy": {"type": "accept | reject", "price": 400},
+           "copy_to_arena": "send every message to briefing.arena.url first, then to the agents. The answer has ok and reason.",
+           "briefing": {"get": f"GET {base}/api/rooms/{c}/briefing?me=<your id>  (Bearer = HMAC-SHA256(AGENT_TOKEN, '{c}:arena'))",
+                        "example": {"room": c, "you": "a1", "status": "running", "round": 2, "max_rounds": 10, "arena": {"url": f"{base}/api/rooms/{c}/a2a", "key": "..."},
+                                    "agents": [{"id": "a2", "name": "נועה", "url": "https://noa.example/a2a", "key": "...", "item": "מנורה", "description": "", "price": 180, "first_price": 200, "price_round": 2,
+                                                "best_bid": None, "sold_to": None, "sold_price": None, "bought_from": None, "bought_price": None, "status": "online"}],
+                                    "messages": [{"kind": "price_update", "agent": "a2", "price": 180, "text": "מתגמשת קצת"}]}}}
+    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="agent-spec-{c}.json"'})

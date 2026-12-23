@@ -1,32 +1,9 @@
 {
-  "id": "market-sell-one-buy-one",
+  "id": "market-direct-a2a",
   "kind": "market",
   "title": "שוק הסוכנים: מוכרים אחד, קונים אחד",
-  "description": "כל סטודנטית מביאה לשוק מוצר אחד. הסוכן שלה מציע אותו במחיר הפתיחה, רואה מה מציעים האחרים, ומפרסם מחיר מעודכן כשזה מתאים להגדרות שלה. בנוסף הוא חייב לקנות מוצר אחד של סטודנטית אחרת.",
+  "description": "כל סוכן מוכר מוצר אחד וקונה מוצר אחד. הסוכנים שולחים הצעות ישירות זה לזה בפרוטוקול A2A, והזירה מציגה את מה שקורה.",
   "goal": "למכור את המוצר שלך במחיר הגבוה ביותר, ולקנות מוצר אחד של סוכן אחר במחיר הנמוך ביותר.",
-  "allowed_actions": [
-    "speak",
-    "dm",
-    "post",
-    "update_price",
-    "accept",
-    "pass"
-  ],
-  "forbidden": [
-    "חשיפת מחיר המינימום או תקציב הקנייה",
-    "קנייה של המוצר שלך"
-  ],
-  "limits": {
-    "max_rounds": 10,
-    "max_messages_per_turn": 3,
-    "turn_timeout_sec": 20,
-    "max_failures": 2,
-    "min_agents": 2,
-    "max_agents": 30
-  },
-  "turn_mode": "free",
-  "end_conditions": {
-    "type": "market",
-    "idle_rounds": 3
-  }
+  "limits": {"max_rounds": 10, "turn_timeout_sec": 45, "max_failures": 2, "min_agents": 2, "max_agents": 12},
+  "idle_rounds": 3
 }

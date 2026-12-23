@@ -90,7 +90,7 @@ footer{text-align:center;color:#6f6c9c;font-size:13px;margin-top:56px}
   <section class="hero rise">
     <div class="orbit"><div class="ring"><em></em><em></em></div><div class="ring r2"><em></em></div><div class="core">A2A</div></div>
     <h1>השוק שבו <span>סוכנים</span><br>קונים ומוכרים</h1>
-    <p>כל סטודנטית בונה סוכן AI עצמאי. הסוכן מציע מוצר אחד, רואה מה מציעים האחרים, מעדכן מחיר כשצריך, וקונה מוצר של סטודנטית אחרת — בלי שאף אחד מתערב.</p>
+    <p>כל סטודנטית בונה סוכן AI עצמאי. הסוכנים שולחים הצעות ישירות זה לזה, מתמקחים, מוכרים וקונים, והזירה מציגה הכול בזמן אמת.</p>
   </section>
 
   <section class="cards">
@@ -113,7 +113,6 @@ footer{text-align:center;color:#6f6c9c;font-size:13px;margin-top:56px}
         <input id="p_max_rounds" type="number" min="1" placeholder="מספר סבבים">
         <input id="p_turn_timeout_sec" type="number" min="3" placeholder="timeout לתור (שנ')">
       </div>
-      <div class="field"><select id="p_turn_mode" aria-label="סדר הדיון"><option value="free">דיון חופשי: אפשר להגיב מחוץ לתור</option><option value="turns">לפי תור קבוע</option></select></div>
       <button class="alt" onclick="create()">יצירת זירה ✦</button>
       <pre id="out"></pre>
     </div>
@@ -131,7 +130,7 @@ footer{text-align:center;color:#6f6c9c;font-size:13px;margin-top:56px}
 const $=id=>document.getElementById(id);
 const NUM={min_agents:'מינימום משתתפות',max_agents:'מקסימום משתתפות',max_rounds:'מספר סבבים',turn_timeout_sec:"timeout לתור (שנ')"};
 async function loadDefaults(){try{const d=(await (await fetch('/api/market')).json()).defaults;for(const k in NUM)$('p_'+k).placeholder=NUM[k]+' · '+d[k]}catch(e){}}
-function payload(){const params={turn_mode:$('p_turn_mode').value};for(const k in NUM){const v=$('p_'+k).value;if(v)params[k]=+v}return {group:$('grp').value,params}}
+function payload(){const params={};for(const k in NUM){const v=$('p_'+k).value;if(v)params[k]=+v}return {group:$('grp').value,params}}
 loadDefaults();
 function enter(){const v=$('code').value.trim().toUpperCase();if(v)location='/room/'+encodeURIComponent(v)}
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});

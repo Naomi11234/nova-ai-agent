@@ -1,0 +1,8 @@
+{
+  "sell_item": "אופניים",
+  "sell_description": "21 הילוכים, מצב מצוין",
+  "start_price": 800,
+  "min_price": 500,
+  "buy_max_price": 600,
+  "instructions": "תרדי במחיר רק אם אין קונים. חפשי משהו שימושי לבית."
+}
