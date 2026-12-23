@@ -83,16 +83,6 @@ a{color:inherit;text-decoration:none}
 .bub b{display:block;font-size:12.5px;margin-bottom:1px}
 .bub span{font-size:14.5px;overflow-wrap:anywhere}
 @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-/* proposals */
-.prop{padding:16px;border-radius:18px;background:rgba(7,6,26,.45);border:1px solid var(--line);margin-bottom:12px;animation:in .5s both}
-.prop .h{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
-.prop .h b{font-family:'JetBrains Mono',monospace;color:var(--c);font-size:13px}
-.votes{font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;background:rgba(139,92,246,.2)}
-.votes.pass{background:rgba(52,211,153,.2);color:var(--g)}
-.alloc{display:grid;gap:7px;margin-top:12px}
-.al{display:grid;grid-template-columns:96px 1fr 76px;gap:10px;align-items:center;font-size:12.5px}
-.al .k{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.al .v{font-family:'JetBrains Mono',monospace;text-align:end;direction:ltr}
 /* events */
 .ev{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;animation:in .4s both}
 .ev:last-child{border:0}
@@ -113,10 +103,10 @@ pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-ali
 .joinf textarea{width:100%;min-height:90px;font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-align:left}
 .joinf button,.dl{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;color:#07061a;background:var(--grad);display:inline-block}
 .dl{margin-inline-end:10px}.joinf .msg2{margin-top:10px;font-size:14px}.joinf .msg2.err{color:var(--r)}.joinf .msg2.ok{color:var(--g)}
-.otag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:800;color:var(--c);padding:4px 0}
+.joinf label{flex:1 1 200px;display:grid;gap:4px;font-size:13px;color:var(--mute);min-width:0}.joinf label input,.joinf label textarea{font-size:15px}.joinf h4{margin:18px 0 8px;font-size:16px}.joinf p{color:var(--mute);font-size:14px;margin-bottom:10px}.joinf label textarea{font-family:inherit;direction:rtl;text-align:right;min-height:70px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl td,.tbl th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
 .sell{color:var(--r)}.buy{color:var(--g)}
-@media(max-width:860px){.panel{grid-column:span 12}.al{grid-template-columns:78px 1fr 64px}}
+@media(max-width:860px){.panel{grid-column:span 12}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -148,10 +138,20 @@ pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-ali
 
   <section class="joinf" id="joinbox">
     <h3>🔌 חיבור הסוכן שלך לזירה <span style="color:var(--mute);font-weight:400;font-size:13px">· קוד זירה <code id="cd2"></code></span></h3>
-    <div style="margin-bottom:12px"><a class="dl" id="dl" href="#" download>⬇ הורדת קובץ הגדרות (JSON)</a><span style="color:var(--mute);font-size:13px">מלאי את agent_config בקובץ, ואז טעני אותו כאן</span></div>
-    <div class="row"><input id="jn" placeholder="שם הסוכן"><input id="ju" placeholder="https://my-agent.example.com" dir="ltr"><input id="jt" placeholder="Bearer token של הסוכן" dir="ltr"></div>
-    <div class="row"><input id="jf" type="file" accept=".json,application/json"></div>
-    <textarea id="jg" placeholder='goals / agent_config (JSON) - אפשר להדביק או לטעון קובץ'></textarea>
+    <h4>1. המוצר שלך (גלוי לכולן)</h4>
+    <div class="row"><label>מה את מוכרת *<input id="g_sell_item" maxlength="60" placeholder="גיטרה אקוסטית"></label>
+      <label>תיאור קצר<input id="g_sell_description" maxlength="200" placeholder="שנתיים, מצב מצוין"></label></div>
+    <h4>2. איך הסוכן שלך עובד (פרטי, לא נשלח לזירה)</h4>
+    <div class="row"><label>מחיר פתיחה *<input id="g_start_price" type="number" min="1" step="1"></label>
+      <label>מחיר מינימום *<input id="g_min_price" type="number" min="1" step="1"></label>
+      <label>תקציב לקנייה *<input id="g_buy_max_price" type="number" min="1" step="1"></label></div>
+    <div class="row"><label>כמה סבבים להמתין לפני שיורדים<input id="g_patience_rounds" type="number" min="1" step="1" placeholder="2"></label>
+      <label>בכמה לרדת בכל פעם<input id="g_drop_step" type="number" min="1" step="1" placeholder="רבע מהפער"></label></div>
+    <div class="row"><label>הנחיות חופשיות (לסוכן עם מודל שפה)<textarea id="g_instructions" maxlength="1000" placeholder="תרדי במחיר רק אם אין קונים. חפשי משהו למוזיקה."></textarea></label></div>
+    <button type="button" onclick="downloadConfig()">⬇ הורדת agent_config.json לסוכן</button>
+    <p style="margin-top:8px">שימי את הקובץ בסוכן שלך ופרסי אותו. <a id="dl" href="#" download style="color:var(--c)">מפרט הפרוטוקול המלא (JSON)</a></p>
+    <h4>3. חיבור הסוכן</h4>
+    <div class="row"><label>שם הסוכן *<input id="jn" maxlength="40"></label><label>כתובת הסוכן *<input id="ju" placeholder="https://my-agent.vercel.app" dir="ltr"></label><label>Token<input id="jt" type="password" autocomplete="off" dir="ltr"></label></div>
     <div style="margin-top:10px"><button onclick="joinAgent()">חיבור הסוכן</button></div>
     <div class="msg2" id="jmsg"></div>
   </section>
@@ -159,10 +159,9 @@ pre{font-family:'JetBrains Mono',monospace;font-size:12px;direction:ltr;text-ali
   <div class="g">
     <section class="panel w"><h3>🤖 סוכנים <em id="agc">0</em></h3><div class="agents" id="ag"></div></section>
     <section class="panel"><h3>💬 דיון ציבורי <em id="pubc">0</em></h3><div class="scroll" id="pub"></div></section>
-    <section class="panel" id="pnlp"><h3>🗳️ הצעות והצבעות <em id="prc">0</em></h3><div class="scroll" id="pr"></div></section>
-    <section class="panel" id="pnlm" style="display:none"><h3>📈 שוק <em id="mkc">0</em></h3><div class="scroll" id="mk"></div></section>
+    <section class="panel" id="pnlm"><h3>📈 שוק <em id="mkc">0</em></h3><div class="scroll" id="mk"></div></section>
     <section class="panel w"><h3>📜 יומן אירועים <em id="evc">0</em></h3><div class="scroll" id="ev" style="max-height:300px"></div></section>
-    <section class="panel w res" id="resbox"><h3>🏆 סיכום</h3><div id="win"></div><pre id="res"></pre></section>
+    <section class="panel w res" id="resbox"><h3>🏆 סיכום</h3><div id="win"></div><div id="sc" style="overflow-x:auto"></div><pre id="res"></pre></section>
   </div>
 </div>
 
@@ -171,14 +170,20 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CODE=location.pathname.split('/').pop(),KEY=(location.hash.match(/key=([^&]+)/)||[])[1];
 $('cd').textContent=CODE;$('cd2').textContent=CODE;$('dl').href=`/api/rooms/${CODE}/agent-config.json`;
-$('jf').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());
-  $('jg').value=JSON.stringify(d.agent_config||d.goals||d,null,2);if(d.agent_name&&!$('jn').value)$('jn').value=d.agent_name;
-  if(d.agent_url&&!$('ju').value)$('ju').value=d.agent_url}catch(x){$('jmsg').className='msg2 err';$('jmsg').textContent='הקובץ אינו JSON תקין'}});
-async function joinAgent(){const m=$('jmsg');m.className='msg2';m.textContent='בודקת חיבור…';let goals={};
-  try{goals=$('jg').value.trim()?JSON.parse($('jg').value):{}}catch(e){m.className='msg2 err';m.textContent='ה-JSON של ההגדרות אינו תקין';return}
-  const r=await fetch(`/api/rooms/${CODE}/agents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value,token:$('jt').value,goals})});
+const PUBLIC=['sell_item','sell_description'],PRICES=['start_price','min_price','buy_max_price','patience_rounds','drop_step'];
+function msg(t,c=''){const m=$('jmsg');m.className='msg2 '+c;m.textContent=t}
+function downloadConfig(){const c={};
+  for(const k of [...PUBLIC,...PRICES,'instructions']){const v=$('g_'+k).value.trim();if(v)c[k]=PRICES.includes(k)?+v:v}
+  const miss=[['sell_item','מה את מוכרת'],['start_price','מחיר פתיחה'],['min_price','מחיר מינימום'],['buy_max_price','תקציב לקנייה']].filter(([k])=>!c[k]).map(x=>x[1]);
+  if(miss.length)return msg('חסר: '+miss.join(', '),'err');
+  if(PRICES.some(k=>k in c&&!(Number.isInteger(c[k])&&c[k]>0)))return msg('המחירים והסבבים צריכים להיות מספרים שלמים חיוביים','err');
+  if(c.min_price>c.start_price)return msg('מחיר המינימום לא יכול להיות גבוה ממחיר הפתיחה','err');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));a.download='agent_config.json';a.click();
+  msg('הקובץ ירד. שימי אותו בסוכן, פרסי, ואז חברי כאן.','ok')}
+async function joinAgent(){msg('בודקת חיבור…');const goals={};PUBLIC.forEach(k=>goals[k]=$('g_'+k).value);
+  const r=await fetch(`/api/rooms/${CODE}/agents`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value,goals})});
   const d=await r.json().catch(()=>({}));
-  if(r.ok){m.className='msg2 ok';m.textContent='הסוכן חובר בהצלחה ✔ ('+d.agent_id+')'}else{m.className='msg2 err';m.textContent=d.detail||('שגיאה '+r.status)}}
+  if(r.ok)msg('הסוכן חובר בהצלחה ✔ ('+d.agent_id+')','ok');else msg(d.detail||('שגיאה '+r.status),'err')}
 if(KEY)$('adm').style.display='flex';
 let busy=false,state=null;
 const PAL=['#a78bfa','#22d3ee','#f472b6','#34d399','#fbbf24','#fb923c','#60a5fa','#f87171'];
@@ -188,21 +193,24 @@ const money=n=>typeof n==='number'?n.toLocaleString('he-IL'):esc(n);
 
 async function go(){await fetch(`/api/rooms/${CODE}/start`,{method:'POST',headers:{Authorization:'Bearer '+KEY}});}
 
+const evText=e=>e.kind==='post'?`${e.side==='sell'?'מוכר':'מציע לקנות'} ${esc(e.item)} ב-${money(e.price)} `:e.kind==='price_update'?`${esc(e.item)} (${e.side==='sell'?'מכירה':'קנייה'}): ${money(e.old_price)} ← ${money(e.price)} `:e.kind==='trade'?`${esc(e.item)} נמכר ב-${money(e.price)} `:'';
+const WHY={all_goals_done:'כל הסוכנים מכרו וקנו',idle:'השוק נעצר: אין הצעות חדשות',time_up:'נגמרו הסבבים',no_agents_left:'כל הסוכנים הפסיקו לענות'};
+
 function render(s){
-  const A=s.agents||{},ids=Object.keys(A),pub=s.public||[],props=s.proposals||{},evs=s.events||[];
+  const A=s.agents||{},ids=Object.keys(A),pub=s.public||[],evs=s.events||[],sc=s.scenario||{};
   $('hdr').textContent=`זירה ${s.code}: ${s.title} | סטטוס: ${s.status} | סבב: ${s.round} | שיחות פרטיות: ${s.dm_count}`;
   $('ttl').innerHTML=`<span>${esc(s.title||'זירה')}</span>`;
-  $('goal').textContent=s.goal||s.description||'';
+  $('goal').textContent=sc.description||'';
   $('stt').textContent=s.status;$('stdot').className='st '+s.status;
   $('rnd').textContent=s.round;
-  const mr=s.max_rounds||(s.limits&&s.limits.max_rounds);
+  const mr=sc.limits&&sc.limits.max_rounds;
   $('rbar').style.width=mr?Math.min(100,s.round/mr*100)+'%':(s.status==='finished'?'100%':Math.min(100,s.round*12)+'%');
   $('nag').textContent=ids.length;$('npub').textContent=pub.length;$('ndm').textContent=s.dm_count??0;
   if(KEY)$('info').textContent=`${ids.length} סוכנים רשומים. שמרו את הקישור הזה (כולל #key) – זה מפתח המרצה.`;
 
   $('agc').textContent=ids.length;
   $('ag').innerHTML=ids.length?Object.entries(A).map(([k,a])=>{const on=a.status=='online';
-    return `<div class="agent">${av(a.name,on)}<div class="meta"><div class="n">${esc(a.name)}</div><div class="m"><span class="tag ${on?'ok':'bad'}">${esc(a.status)}</span>${money(a.tokens)} tok</div></div></div>`}).join('')
+    return `<div class="agent">${av(a.name,on)}<div class="meta"><div class="n">${esc(a.name)}</div><div class="m" title="${esc(a.description)}">🏷️ ${esc(a.item||'')}</div><div class="m"><span class="tag ${on?'ok':'bad'}">${esc(a.status)}</span>${money(a.tokens)} tok</div></div></div>`}).join('')
     :'<div class="empty" style="grid-column:1/-1">עדיין אין סוכנים בזירה. ממתינים להצטרפות…</div>';
 
   $('pubc').textContent=pub.length;
@@ -212,32 +220,23 @@ function render(s){
     :'<div class="empty">הדיון טרם התחיל</div>';
   if(atEnd)pb.scrollTop=pb.scrollHeight;
 
-  const kind=(s.scenario&&s.scenario.kind)||'allocation',thr=(s.scenario&&s.scenario.end_conditions&&s.scenario.end_conditions.threshold)||0.6;
-  $('pnlp').style.display=kind==='market'?'none':'';$('pnlm').style.display=kind==='market'?'':'none';
-  $('joinbox').style.display=s.status==='lobby'?'':'none';
-  if(kind==='market'){const od=Object.entries(s.orders||{}).filter(([k,o])=>o.status==='open'),tr=s.trades||[];$('mkc').textContent=tr.length+' עסקאות';
-    $('mk').innerHTML=`<b>הצעות פתוחות (${od.length})</b><table class="tbl">${od.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${esc(A[o.by]?.name||o.by)}</td><td class="${o.side}">${o.side==='sell'?'מוכר':'קונה'}</td><td>${esc(o.item)}</td><td>${money(o.price)}</td></tr>`).join('')||'<tr><td>אין</td></tr>'}</table>
-    <b style="display:block;margin-top:14px">עסקאות (${tr.length})</b><table class="tbl">${tr.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.item)}</td><td>${esc(A[x.seller]?.name||x.seller)} ← ${esc(A[x.buyer]?.name||x.buyer)}</td><td>${money(x.price)}</td></tr>`).join('')||'<tr><td>עדיין אין</td></tr>'}</table>`;}
-  const pe=Object.entries(props);$('prc').textContent=pe.length;
-  $('pr').innerHTML=pe.length?pe.map(([k,p])=>{
-    const y=Object.values(p.votes||{}).filter(v=>v).length,tot=ids.length,pass=tot&&y/tot>=thr;
-    const al=p.allocation||{},opt=p.option,sum=Object.values(al).reduce((a,b)=>a+(+b||0),0)||1;
-    return `<div class="prop"><div class="h"><span><b>${esc(k)}</b> · מאת ${esc(A[p.by]?.name||p.by)}</span><span class="votes ${pass?'pass':''}">${y}/${tot} בעד</span></div>
-    ${opt!=null?`<div class="otag">${esc(opt)}</div>`:''}<div class="alloc">${Object.entries(al).map(([c,v])=>`<div class="al"><span class="k">${esc(c)}</span><div class="bar"><i style="width:${(+v||0)/sum*100}%;background:${col(c)}"></i></div><span class="v">${money(v)}</span></div>`).join('')}</div></div>`}).join('')
-    :'<div class="empty">אין עדיין הצעות</div>';
-
+    $('joinbox').style.display=s.status==='lobby'?'':'none';
+  const od=Object.entries(s.orders||{}).filter(([k,o])=>o.status==='open'),tr=s.trades||[];$('mkc').textContent=tr.length+' עסקאות';
+  const first={};Object.values(s.orders||{}).forEach(o=>{if(o.side==='sell'&&!(o.item in first))first[o.item]=o.price});
+    $('mk').innerHTML=`<b>הצעות פתוחות (${od.length})</b><table class="tbl">${od.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${esc(A[o.by]?.name||o.by)}</td><td class="${o.side}">${o.side==='sell'?'מוכר':'קונה'}</td><td>${esc(o.item)}</td><td>${o.side==='sell'&&first[o.item]!==o.price?`<s style="color:var(--mute)">${money(first[o.item])}</s> `:''}${money(o.price)}</td></tr>`).join('')||'<tr><td>אין</td></tr>'}</table>
+    <b style="display:block;margin-top:14px">עסקאות (${tr.length})</b><table class="tbl">${tr.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.item)}</td><td>${esc(A[x.seller]?.name||x.seller)} ← ${esc(A[x.buyer]?.name||x.buyer)}</td><td>${money(x.price)}</td></tr>`).join('')||'<tr><td>עדיין אין</td></tr>'}</table>`;
   $('evc').textContent=evs.length;
   $('ev').innerHTML=evs.length?evs.slice().reverse().map(e=>{const dm=e.kind=='dm';
-    return `<div class="ev ${dm?'dm':''} ${e.kind=='finish'?'fin':''}"><code>${esc(e.kind)}</code><span>${esc(e.agent||'')} ${dm?'→ '+esc(e.to)+' (תוכן חסוי)':''}${esc(e.reason||'')}</span></div>`}).join('')
+    return `<div class="ev ${dm?'dm':''} ${e.kind=='finish'?'fin':''}"><code>${esc(e.kind)}</code><span>${esc(A[e.agent]?.name||e.agent||'')} ${evText(e)}${dm?'→ '+esc(e.to)+' (תוכן חסוי)':''}${esc(e.reason||'')}</span></div>`}).join('')
     :'<div class="empty">היומן ריק</div>';
 
   const rb=$('resbox');
   if(s.result){rb.classList.add('on');
     const r=s.result;
-    const ttl=kind==='market'?`🏆 השוק נסגר: ${(r.trades||[]).length} עסקאות`:r.option!=null?`🏆 הבחירה: ${esc(r.option)}`:`🏆 ההצעה הזוכה: ${esc(r.winner_proposal??'—')}`;
-    $('win').innerHTML=`<div class="win"><h4>${ttl}</h4><p>${esc(r.reason||'')}</p></div>`;
+    $('win').innerHTML=`<div class="win"><h4>🏆 השוק נסגר: ${(r.trades||[]).length} עסקאות</h4><p>${esc(WHY[r.reason]||r.reason||'')}</p></div>`;
+    $('sc').innerHTML=`<table class="tbl"><tr><th>סוכן</th><th>מוצר</th><th>מחיר פתיחה</th><th>נמכר ב-</th><th>קנה</th><th>שילם</th></tr>${Object.values(r.scores||{}).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.item??'')}</td><td>${money(x.first_price??'—')}</td><td>${money(x.sold_for??'לא נמכר')}</td><td>${esc(x.bought??'לא קנה')}</td><td>${money(x.paid??'—')}</td></tr>`).join('')}</table>`;
     $('res').textContent=JSON.stringify(r,null,2);
-  }else{rb.classList.remove('on');$('res').textContent='';}
+  }else{rb.classList.remove('on');$('res').textContent='';$('sc').innerHTML='';}
 }
 
 async function tick(){let s;

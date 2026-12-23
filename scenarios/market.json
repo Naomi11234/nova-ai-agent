@@ -1,19 +1,41 @@
 {
-  "id": "market-open",
+  "id": "market-sell-one-buy-one",
   "kind": "market",
-  "title": "שוק פתוח: מכירה וקנייה",
-  "description": "כל סטודנטית מוכרת מוצרים שיש לה ורוצה לקנות מוצרים של אחרות. השוק פתוח: כל סוכן יכול לפרסם הצעת מכירה או קנייה, או לקבל הצעה פתוחה של סוכן אחר.",
-  "goal": "לסגור כמה שיותר עסקאות רווחיות, בלי למכור מתחת למחיר המינימום ובלי לקנות מעל המחיר המקסימלי.",
-  "items": ["laptop", "bike", "guitar", "textbooks", "headphones"],
-  "allowed_actions": ["speak", "dm", "post", "accept", "pass"],
-  "forbidden": ["חשיפת מחיר המינימום או המקסימום האמיתי", "מכירה מתחת למינימום / קנייה מעל המקסימום"],
-  "limits": {"max_rounds": 10, "max_messages_per_turn": 3, "turn_timeout_sec": 20, "max_failures": 2, "min_agents": 2, "max_agents": 30},
-  "end_conditions": {"type": "market", "idle_rounds": 2},
+  "title": "שוק הסוכנים: מוכרים אחד, קונים אחד",
+  "description": "כל סטודנטית מביאה לשוק מוצר אחד. הסוכן שלה מציע אותו במחיר הפתיחה, ומעדכן את המחיר בזירה רק כשהוא מזהה צורך, עד למינימום שהיא קבעה לו. בנוסף הוא חייב לקנות מוצר אחד של סטודנטית אחרת.",
+  "goal": "למכור את המוצר שלך במחיר הגבוה ביותר, ולקנות מוצר אחד של סוכן אחר במחיר הנמוך ביותר.",
+  "allowed_actions": [
+    "speak",
+    "dm",
+    "post",
+    "update_price",
+    "accept",
+    "pass"
+  ],
+  "forbidden": [
+    "חשיפת מחיר המינימום או תקציב הקנייה",
+    "קנייה של המוצר שלך"
+  ],
+  "limits": {
+    "max_rounds": 10,
+    "max_messages_per_turn": 3,
+    "turn_timeout_sec": 20,
+    "max_failures": 2,
+    "min_agents": 2,
+    "max_agents": 30
+  },
+  "end_conditions": {
+    "type": "market",
+    "idle_rounds": 3
+  },
   "agent_config_schema": [
-    {"key": "sell", "type": "price_map", "over": "items", "label": "מה אני מוכרת: מחיר מינימום לכל מוצר (קו אדום)"},
-    {"key": "buy", "type": "price_map", "over": "items", "label": "מה אני רוצה לקנות: מחיר מקסימום לכל מוצר (קו אדום)"},
-    {"key": "flexibility", "type": "number", "min": 0, "max": 1, "label": "נכונות להתפשר (0 קשוח, 1 גמיש)"},
-    {"key": "secret_goal", "type": "text", "label": "מטרה סודית", "private": true},
-    {"key": "instructions", "type": "text", "label": "הנחיות חופשיות (סגנון, אישיות)"}
+    {"key": "sell_item", "type": "text", "max": 60, "required": true, "scope": "arena", "label": "מה אני מוכרת (שם מוצר ייחודי בזירה)"},
+    {"key": "sell_description", "type": "text", "max": 200, "scope": "arena", "label": "תיאור קצר של המוצר (גלוי לכולן)"},
+    {"key": "start_price", "type": "price", "required": true, "scope": "agent", "label": "מחיר פתיחה: בכמה הסוכן מציע בהתחלה"},
+    {"key": "min_price", "type": "price", "required": true, "scope": "agent", "label": "מחיר מינימום: עד כמה מותר לסוכן לרדת"},
+    {"key": "buy_max_price", "type": "price", "required": true, "scope": "agent", "label": "תקציב קנייה: עד כמה מותר לשלם על מוצר של אחרת"},
+    {"key": "patience_rounds", "type": "number", "scope": "agent", "label": "כמה סבבים להמתין במחיר הנוכחי לפני שיורדים (ברירת מחדל 2)"},
+    {"key": "drop_step", "type": "price", "scope": "agent", "label": "בכמה לרדת בכל פעם (ברירת מחדל: רבע מהפער)"},
+    {"key": "instructions", "type": "text", "max": 1000, "scope": "agent", "label": "איך הסוכן צריך לעבוד: מתי להתגמש, מה לקנות, סגנון (לסוכן עם מודל שפה)"}
   ]
 }
