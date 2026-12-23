@@ -45,18 +45,43 @@ class Arena:
         self.st["errors"].setdefault(aid, []).append(why)
         self.log("rejected", agent=aid, reason=why)
 
-    def register(self, name, url, token, goals):
+    def register(self, name, url, token=""):
+        """The arena does not ask what the agent sells: the agent says so with its first sell offer."""
         aid = f"a{len(self.agents)+1}"
         self.agents[aid] = dict(name=name, url=url.rstrip("/"), token=token, failures=0,
-                                status="online", goals=goals, tokens=0)
-        self.log("register", agent=aid, name=name, item=goals["sell_item"])
+                                status="online", goals={}, tokens=0)
+        self.log("register", agent=aid, name=name)
         return aid
 
     # ---------- market state ----------
-    def goals(self, aid): return self.agents[aid]["goals"]
+    def item_of(self, aid):
+        """The product this agent put on the market, or None if it has not offered one yet."""
+        return self.agents[aid]["goals"].get("sell_item") if any(o["by"] == aid and o["side"] == "sell" for o in self.orders.values()) else None
 
     def owner(self, item):
-        return next((k for k, a in self.agents.items() if a["goals"]["sell_item"] == item), None)
+        return next((k for k in self.agents if item is not None and self.item_of(k) == item), None)
+
+    def labels(self, aid):
+        """{agent: product name as ``aid`` sees it}. Your own product always has the name you gave it, also when
+        another agent sells something with the same name."""
+        own = self.agents[aid]["goals"].get("own_name")
+        out = {k: self.item_of(k) for k in self.agents if self.item_of(k)}
+        for k, item in out.items():
+            if k == aid: out[k] = own or item
+            elif item == own: out[k] = f"{item} ({self.agents[k]['name']})"
+        return out
+
+    def _offer_product(self, aid, action):
+        """First sell offer: whatever the agent calls its product is its product."""
+        name = " ".join(str(action.get("item") or "").split())[:60]
+        if not name: return False
+        taken = {self.item_of(k).casefold() for k in self.agents if self.item_of(k)}
+        item, n = name, 2
+        while item.casefold() in taken:          # two agents may sell the same thing: tell them apart by the seller
+            item, n = f"{name} ({self.agents[aid]['name']})" + (f" {n}" if n > 2 else ""), n + 1
+        g = self.agents[aid]["goals"]
+        g.update(sell_item=item, own_name=name, sell_description=str(action.get("description") or g.get("sell_description") or "")[:200])
+        return True
 
     def sale_of(self, aid): return next((t for t in self.trades if t["seller"] == aid), None)
 
@@ -64,17 +89,15 @@ class Arena:
 
     def catalog(self):
         """Public product list."""
-        return {a["goals"]["sell_item"]: {"seller": k, "description": a["goals"].get("sell_description", ""),
-                                          "sold": self.sale_of(k) is not None} for k, a in self.agents.items()}
+        return {self.item_of(k): {"seller": k, "description": a["goals"].get("sell_description", ""),
+                                  "sold": self.sale_of(k) is not None} for k, a in self.agents.items() if self.item_of(k)}
 
     def _rule_error(self, aid, side, item):
         """One sale and one purchase per agent, and nobody buys their own product."""
         seller = self.owner(item)
         if seller is None: return f"unknown item {item}"
         if self.sale_of(seller): return f"{item} is already sold"
-        if side == "sell":
-            if seller != aid: return f"{item} is not your product"
-        else:
+        if side == "buy":
             if seller == aid: return "you cannot buy your own product"
             if self.purchase_of(aid): return "you already bought a product"
         return None
@@ -100,12 +123,20 @@ class Arena:
 
     def _post(self, aid, action):
         reject = lambda why: self.reject(aid, why)
-        side, item = action.get("side"), action.get("item")
+        side = action.get("side")
         try: price = int(action.get("price"))
         except (TypeError, ValueError, OverflowError): return reject("malformed price")
-        if side not in ("sell", "buy") or not isinstance(item, str) or not 0 < price <= MAX_PRICE: return reject("bad side / item / price")
-        err = self._rule_error(aid, side, item)
-        if err: return reject(err)
+        if side not in ("sell", "buy") or not 0 < price <= MAX_PRICE: return reject("bad side / item / price")
+        if side == "sell":                       # an agent sells one product, so a sell offer is always about that product
+            if not self.item_of(aid) and not self._offer_product(aid, action): return reject("offer your product first: post, side sell, item, price")
+            item = self.agents[aid]["goals"]["sell_item"]
+            if self.sale_of(aid): return reject(f"{item} is already sold")
+        else:
+            wanted = action.get("item")
+            item = next((self.item_of(k) for k, label in self.labels(aid).items() if wanted in (label, self.item_of(k)) and k != aid), None)
+            if item is None: return reject("you cannot buy your own product" if wanted == self.labels(aid).get(aid) else f"unknown item {wanted}")
+            err = self._rule_error(aid, side, item)
+            if err: return reject(err)
         mine = next(((k, o) for k, o in self.orders.items()
                      if o["status"] == "open" and o["by"] == aid and o["side"] == side and o["item"] == item), None)
         if mine and mine[1]["price"] == price:
@@ -196,7 +227,7 @@ class Arena:
             n = len(self.events)
             if t == "accept": self._accept(aid, action)
             elif t == "post": self._post(aid, action)
-            else: self._post(aid, {"side": "sell", "item": self.goals(aid)["sell_item"], "price": action.get("price")})
+            else: self._post(aid, {"side": "sell", "price": action.get("price")})
             new = self.events[n:]
             if any(e["kind"] == "rejected" for e in new): return          # do not publish words about a move that did not happen
             event = new[0] if new else None
@@ -217,18 +248,19 @@ class Arena:
     # ---------- what an agent sees ----------
     def view_for(self, aid, inbox, trigger=None):
         keys = ("title", "description", "goal", "kind", "allowed_actions", "limits")
-        orders = {}
+        orders, labels = {}, self.labels(aid)
+        name = lambda item: labels.get(self.owner(item), item)
         for k, o in self.orders.items():
             if o["status"] != "open": continue
             pair = (o["by"], aid) if o["side"] == "sell" else (aid, o["by"])
-            orders[k] = {**{x: o[x] for x in ("by", "side", "item", "price", "round")},
+            orders[k] = {**{x: o[x] for x in ("by", "side", "price", "round")}, "item": name(o["item"]),
                          "blocked": o["by"] != aid and self.strands(*pair) is not None}
-        return {"scenario": {**{k: self.s[k] for k in keys if k in self.s}, "items": list(self.catalog())},
+        return {"scenario": {**{k: self.s[k] for k in keys if k in self.s}, "items": list(labels.values())},
                 "you": aid, "round": self.round, "max_rounds": self.s["limits"]["max_rounds"],
                 "agents": {k: {"name": a["name"], "status": a["status"]} for k, a in self.agents.items()},
-                "catalog": self.catalog(),
+                "catalog": {name(i): v for i, v in self.catalog().items()},
                 "you_sold": self.sale_of(aid) is not None, "you_bought": self.purchase_of(aid) is not None,
-                "orders": orders, "trades": self.trades[-50:],
+                "orders": orders, "trades": [{**t, "item": name(t["item"])} for t in self.trades[-50:]],
                 "trigger": trigger, "rejected": self.st["errors"].pop(aid, []),
                 "public_messages": self.public[-30:], "inbox": inbox.pop(aid, [])}
 
@@ -280,9 +312,9 @@ class Arena:
         self.status = "finished"; self.st["now"] = None
         scores = {}
         for aid, a in self.agents.items():
-            g, sale, buy = a["goals"], self.sale_of(aid), self.purchase_of(aid)
+            sale, buy = self.sale_of(aid), self.purchase_of(aid)
             asks = [o["price"] for o in self.orders.values() if o["by"] == aid and o["side"] == "sell"]
-            scores[aid] = {"name": a["name"], "item": g["sell_item"], "first_price": asks[0] if asks else None,
+            scores[aid] = {"name": a["name"], "item": self.item_of(aid), "first_price": asks[0] if asks else None,
                            "last_price": asks[-1] if asks else None, "sold_for": sale and sale["price"],
                            "bought": buy and buy["item"], "paid": buy and buy["price"],
                            "goals_done": bool(sale) + bool(buy), "tokens": a["tokens"]}

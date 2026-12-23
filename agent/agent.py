@@ -77,7 +77,7 @@ def build_agent(config: dict, name: str, token: str = ""):
             price = mine["price"] if mine else start
             if mine and needs_to_drop(mine, best[0], rnd, left): price = low if left <= 1 else max(low, price - step)
             if best[0] >= price: acts.append({"type": "accept", "oid": best[1]})
-            elif not mine: acts.append({"type": "post", "side": "sell", "item": item, "price": price})
+            elif not mine: acts.append({"type": "post", "side": "sell", "item": item, "description": config.get("sell_description", ""), "price": price})
             elif price != mine["price"]: acts.append({"type": "update_price", "price": price})
         if not view["you_bought"]:                                      # buy: start low, go up to the budget
             offer = max(1, int(budget * (0.6 + 0.4 * min(1.0, (rnd - 1) / max(1, view["max_rounds"] - 2)))))
@@ -87,7 +87,7 @@ def build_agent(config: dict, name: str, token: str = ""):
         if rnd == 1: acts.insert(0, {"type": "speak", "text": f"{name}: מוכרת {item}, אשמח להצעות."})
         return acts
 
-    ACTION_HELP = ("post needs side (sell|buy), item, price (int): sell only your own product, buy only a product from view.catalog "
+    ACTION_HELP = ("post needs side (sell|buy), item, price (int): your first sell post announces your product to everyone; sell only your own product, buy only a product from view.catalog "
                    "that is not yours. update_price needs price (int): the new price of your own product. accept needs oid of another agent's order in view.orders where blocked is false. "
                    "Add text to every action: one short, natural Hebrew sentence that explains the move or answers another agent. "
                    "speak may have to (agent id). If view.trigger is set, someone just addressed you: answer them. "

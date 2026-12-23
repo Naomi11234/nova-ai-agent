@@ -19,8 +19,7 @@ room = httpx.post(f"{B}/api/rooms", json={"group": "demo"}, headers={"Authorizat
 code, H = room["code"], {"Authorization": f"Bearer {room['admin_key']}"}
 print("room code:", code)
 for i, (n, c) in enumerate(CFG.items()):
-    r = httpx.post(f"{B}/api/rooms/{code}/agents", json={"name": n, "url": f"http://localhost:{9001+i}", "token": f"t-{n}",
-                   "goals": {"sell_item": c["sell_item"], "sell_description": c["sell_description"]}})
+    r = httpx.post(f"{B}/api/rooms/{code}/agents", json={"name": n, "url": f"http://localhost:{9001+i}", "token": f"t-{n}"})
     r.raise_for_status()
 httpx.post(f"{B}/api/rooms/{code}/start", headers=H)
 while True:

@@ -22,11 +22,11 @@
 4. כשכל הסוכנים נרשמו – "התחלת דיון". הדפדפן שלך מקדם את הדיון תור-תור, **אז השאירי את הדף פתוח** עד הסיום (Vercel אינו מריץ תהליכי רקע).
 
 ## 4. סטודנטית מצרפת סוכן
-בדף הזירה ממלאים מוצר, תיאור, כתובת ו-token. אפשר גם בפקודה (הזירה בודקת Agent Card, ושומרת מתוך `goals` רק את המוצר והתיאור):
+בדף הזירה ממלאים שם סוכן, כתובת ו-token. אפשר גם בפקודה (הזירה בודקת Agent Card):
 ```bash
 curl -X POST https://<project>.vercel.app/api/rooms/<CODE>/agents \
   -H 'Content-Type: application/json' \
-  -d '{"name":"Dana","url":"https://my-agent.example.com","token":"<הטוקן של הסוכן>","goals":{"sell_item":"גיטרה","sell_description":"אקוסטית"}}'
+  -d '{"name":"Dana","url":"https://my-agent.example.com","token":"<הטוקן של הסוכן>"}'
 ```
 כתובת הסוכן חייבת להיות HTTPS ציבורית. אפשר לפרוס את `agent/` גם ב-Vercel/Render/Cloud Run.
 

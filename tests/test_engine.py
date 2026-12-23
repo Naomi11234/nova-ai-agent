@@ -10,11 +10,11 @@ H = {"Authorization": "Bearer admin"}
 
 def arena(*items, **params):
     a = Arena(new_room(build_scenario(MARKET, params)))
-    for i in items: a.register(i.upper(), "https://x", "", {"sell_item": i})
-    a.status = "running"; a.round = 1
+    for i in items: a.register(i.upper(), "https://x")
+    a.status = "running"; a.round = 1; a.names = dict(zip(a.agents, items))
     return a
 
-def sell(a, aid, price): a.apply(aid, {"type": "post", "side": "sell", "item": a.goals(aid)["sell_item"], "price": price}, {})
+def sell(a, aid, price, item=None): a.apply(aid, {"type": "post", "side": "sell", "item": item or a.names[aid], "price": price}, {})
 def open_orders(a): return {k: o for k, o in a.orders.items() if o["status"] == "open"}
 
 def test_price_update_replaces_the_offer_and_is_logged():
@@ -43,19 +43,45 @@ def test_same_price_again_is_not_activity():
 
 def test_lower_price_meets_waiting_bid():
     a = arena("bike", "guitar", "lamp")
-    a.apply("a2", {"type": "post", "side": "buy", "item": "bike", "price": 520}, {}); sell(a, "a1", 600)
+    sell(a, "a1", 600); a.apply("a2", {"type": "post", "side": "buy", "item": "bike", "price": 520}, {})
     assert not a.trades
     a.apply("a1", {"type": "update_price", "price": 510}, {})
     assert a.trades[0]["price"] == 520 and a.trades[0]["seller"] == "a1"
 
 def test_one_sale_one_purchase_and_never_your_own():
     a = arena("bike", "guitar", "lamp", "desk")
-    a.apply("a1", {"type": "post", "side": "sell", "item": "guitar", "price": 5}, {})
-    a.apply("a1", {"type": "post", "side": "buy", "item": "bike", "price": 5}, {})
-    assert not a.orders
     for k in ("a1", "a2", "a3"): sell(a, k, 100)
+    a.apply("a1", {"type": "post", "side": "buy", "item": "bike", "price": 5}, {})
+    assert a.events[-1]["reason"] == "you cannot buy your own product"
+    a.apply("a1", {"type": "post", "side": "buy", "item": "nothing", "price": 5}, {})
+    assert a.events[-1]["reason"] == "unknown item nothing" and len(a.orders) == 3
     a.apply("a4", {"type": "accept", "oid": "o1"}, {}); a.apply("a4", {"type": "accept", "oid": "o2"}, {})
     assert len(a.trades) == 1 and a.events[-1]["reason"] == "you already bought a product"
+
+def test_agent_decides_what_it_sells():
+    a = arena("x", "y"); assert a.catalog() == {}
+    a.apply("a1", {"type": "update_price", "price": 5}, {}); assert a.events[-1]["kind"] == "rejected"      # nothing offered yet
+    a.apply("a1", {"type": "post", "side": "sell", "item": "anything", "description": "new", "price": 50}, {})
+    assert a.catalog() == {"anything": {"seller": "a1", "description": "new", "sold": False}}
+    sell(a, "a1", 40, "anything at all")                                      # other wording, still the same single product
+    assert list(a.catalog()) == ["anything"] and [o["price"] for o in open_orders(a).values()] == [40]
+
+def test_two_agents_may_sell_the_same_thing():
+    a = arena("p", "q", "r"); sell(a, "a1", 100, "printer"); sell(a, "a2", 90, "Printer"); sell(a, "a3", 10, "cup")
+    assert list(a.catalog()) == ["printer", "Printer (Q)", "cup"]
+    mine = {o["by"]: o["item"] for o in a.view_for("a2", {})["orders"].values()}
+    assert mine == {"a1": "printer", "a2": "Printer", "a3": "cup"}            # a2 sees its own product under its own name
+    a = arena("p", "q", "r"); sell(a, "a1", 100, "printer"); sell(a, "a2", 90, "printer")
+    seen = {o["by"]: o["item"] for o in a.view_for("a2", {})["orders"].values()}
+    assert seen == {"a1": "printer (P)", "a2": "printer"}
+    a.apply("a2", {"type": "post", "side": "buy", "item": "printer (P)", "price": 50}, {})
+    assert a.orders["o3"]["item"] == "printer" and a.view_for("a1", {})["orders"]["o3"]["item"] == "printer"
+    a.apply("a3", {"type": "post", "side": "buy", "item": "printer (Q)", "price": 60}, {})
+    assert a.view_for("a2", {})["orders"]["o4"]["item"] == "printer"          # the bid on a2 looks like its own product
+
+def test_room_with_a_wrong_product_from_the_old_form_recovers():
+    a = arena("x", "y"); a.agents["a1"]["goals"] = {"sell_item": "chair", "sell_description": "d"}
+    sell(a, "a1", 560, "printer"); assert a.catalog()["printer"]["seller"] == "a1"
 
 def test_nobody_is_left_with_only_their_own_product():
     a = arena("bike", "guitar", "lamp", max_rounds=5); sell(a, "a1", 100); sell(a, "a2", 100)
@@ -68,7 +94,7 @@ def test_nobody_is_left_with_only_their_own_product():
 
 def test_malformed_actions_are_rejected_not_crashing():
     a = arena("bike", "guitar")
-    for x in ({"type": "post", "side": "sell", "item": ["bike"], "price": 1}, {"type": "accept", "oid": ["o1"]}, {"type": "dm", "to": {}},
+    for x in ({"type": "post", "side": "sell", "item": None, "price": 1}, {"type": "post", "side": "buy", "item": ["bike"], "price": 1}, {"type": "accept", "oid": ["o1"]}, {"type": "dm", "to": {}},
               {"type": "update_price"}, {"type": "update_price", "price": float("inf")}, {"type": "update_price", "price": -3}, {"type": ["x"]}):
         a.apply("a1", x, {})
         assert a.events[-1]["kind"] == "rejected"
@@ -77,16 +103,12 @@ def test_room_api_and_private_limits_never_stored():
     c = TestClient(app)
     assert c.post("/api/rooms", headers=H, json={"scenario_id": "budget"}).status_code == 400
     assert c.post("/api/rooms", headers=H, json={"params": {"max_rounds": 0}}).status_code == 400
-    code = c.post("/api/rooms", headers=H, json={"params": {"max_agents": 2}}).json()["code"]; reg = f"/api/rooms/{code}/agents"
-    cfg = c.get(f"/api/rooms/{code}/agent-spec.json").json()
-    assert [f["key"] for f in cfg["product_fields"]] == ["sell_item", "sell_description"]
-    j = lambda n, g: c.post(reg, json={"name": n, "url": f"https://{n}.example", "goals": g})
-    assert j("A", {}).status_code == 400 and j("A", {"sell_item": ["x"]}).status_code == 400
-    assert j("A", {"sell_item": "Red Bike", "min_price": 123456, "instructions": "SECRET"}).status_code == 200
-    assert j("B", {"sell_item": "red  bike"}).status_code == 400              # same product name
-    assert j("B", {"sell_item": "Lamp"}).status_code == 200 and j("C", {"sell_item": "Desk"}).status_code == 409
+    code = c.post("/api/rooms", headers=H, json={"params": {"max_agents": 2}}).json()["code"]
+    assert c.get(f"/api/rooms/{code}/agent-spec.json").json()["protocol"]["actions"]
+    j = lambda n, g: c.post(f"/api/rooms/{code}/agents", json={"name": n, "url": f"https://{n}.example", "goals": g}).status_code
+    assert [j("A", {"min_price": 123456, "instructions": "SECRET"}), j("B", {}), j("C", {})] == [200, 200, 409]
     assert "123456" not in str(store.rooms[code]) and "SECRET" not in str(store.rooms[code])
-    assert c.get(f"/api/rooms/{code}").json()["agents"]["a1"]["item"] == "Red Bike"
+    assert c.get(f"/api/rooms/{code}").json()["agents"]["a1"]["item"] == ""
 
 def test_old_rooms_stay_readable_but_cannot_be_played():
     c = TestClient(app)
@@ -117,12 +139,12 @@ def test_fixed_turns_never_jump_in():
     assert a.next_turn() == ("a3", None)
 
 def test_agent_is_told_why_its_action_was_refused():
-    a = arena("chair", "lamp"); a.apply("a1", {"type": "post", "side": "sell", "item": "lamp", "price": 5, "text": "buy it"}, {})
-    assert not a.public and a.view_for("a1", {})["rejected"] == ["lamp is not your product"] and a.view_for("a1", {})["rejected"] == []
+    a = arena("chair", "lamp"); a.apply("a1", {"type": "post", "side": "buy", "item": "sofa", "price": 5, "text": "buy it"}, {})
+    assert not a.public and a.view_for("a1", {})["rejected"] == ["unknown item sofa"] and a.view_for("a1", {})["rejected"] == []
 
 def test_same_agent_cannot_join_twice_and_events_are_incremental():
     c = TestClient(app); code = c.post("/api/rooms", headers=H, json={"params": {"turn_mode": "turns"}}).json()["code"]
-    j = lambda n, u, i: c.post(f"/api/rooms/{code}/agents", json={"name": n, "url": u, "goals": {"sell_item": i}}).status_code
+    j = lambda n, u, i: c.post(f"/api/rooms/{code}/agents", json={"name": n, "url": u}).status_code
     assert j("A", "https://x.example/", "pen") == 200 and j("B", "https://X.example", "cup") == 400
     assert j("a", "https://y.example", "cup") == 400 and j("B", "https://y.example", "cup") == 200
     d = c.get(f"/api/rooms/{code}?after=1").json(); assert len(d["events"]) == 1 and d["events_total"] == 2
@@ -130,7 +152,7 @@ def test_same_agent_cannot_join_twice_and_events_are_incremental():
 
 def play(cfgs, **params):
     a = Arena(new_room(build_scenario(MARKET, params)))
-    clients = {a.register(f"S{i}", "https://x", "", {"sell_item": c["sell_item"]}): TestClient(build_agent({**c, "offline": True}, f"S{i}")) for i, c in enumerate(cfgs)}
+    clients = {a.register(f"S{i}", "https://x"): TestClient(build_agent({**c, "offline": True}, f"S{i}")) for i, c in enumerate(cfgs)}
     async def call(_, aid, view):
         r = clients[aid].post("/a2a", json={"id": "1", "params": {"message": {"parts": [{"kind": "data", "data": {"type": "turn", "view": view}}]}}})
         assert r.status_code == 200

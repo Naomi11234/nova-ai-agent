@@ -92,8 +92,7 @@ pre{font-size:12px;direction:ltr;text-align:left;overflow:auto;max-height:340px;
 
   <section class="panel join" id="joinbox" style="display:none">
     <h2>חיבור הסוכן שלך</h2>
-    <p>כל סטודנטית מחברת סוכן אחד משלה, בכתובת משלה. שם המוצר חייב להיות זהה לשם שמוגדר בסוכן. מחירים ואסטרטגיה נשארים בסוכן. <a id="dl" href="#" download>הורדת מפרט החיבור (JSON)</a></p>
-    <div class="row"><label>מה את מוכרת *<input id="g_sell_item" maxlength="60"></label><label>תיאור קצר<input id="g_sell_description" maxlength="200"></label></div>
+    <p>כל סטודנטית מחברת סוכן אחד משלה, בכתובת משלה. הסוכן עצמו מודיע בדיון מה הוא מוכר ובכמה. ההגדרות שלו נשארות אצלו. <a id="dl" href="#" download>הורדת מפרט החיבור (JSON)</a></p>
     <div class="row"><label>שם הסוכן *<input id="jn" maxlength="40"></label><label>כתובת הסוכן *<input id="ju" placeholder="https://my-agent.vercel.app" dir="ltr"></label><label>Token<input id="jt" type="password" autocomplete="off" dir="ltr"></label></div>
     <button class="btn main" id="jb" onclick="joinAgent()">חיבור הסוכן</button>
     <div class="msg2" id="jmsg" role="status"></div>
@@ -123,7 +122,7 @@ const av=id=>`<div class="av" style="background:${col(id)}" aria-hidden="true">$
 const WHY={all_goals_done:'כל הסוכנים מכרו וקנו',idle:'כמה סבבים ברצף בלי הצעה חדשה',time_up:'נגמרו הסבבים',no_agents_left:'כל הסוכנים הפסיקו לענות'};
 const RULES=[[/^(.*) is not your product$/,m=>`ניסיון למכור "${m[1]}", אבל זה לא המוצר שנרשם בזירה לסוכן הזה`],[/^(.*) is already sold$/,m=>`"${m[1]}" כבר נמכר`],
  [/cannot buy your own/,()=>'אי אפשר לקנות את המוצר של עצמך'],[/already bought/,()=>'הסוכן כבר קנה מוצר, ומותר לקנות רק אחד'],[/nothing to buy/,()=>'העסקה הייתה משאירה סוכן אחר בלי ממי לקנות. היא מותרת רק בסבב האחרון'],
- [/^unknown item (.*)$/,m=>`אין בזירה מוצר בשם "${m[1]}"`],[/order not available/,()=>'ההצעה כבר לא זמינה'],[/malformed price|bad side/,()=>'מחיר או הצעה לא תקינים'],[/^action (.*) not allowed$/,m=>`פעולה לא מוכרת: ${m[1]}`],[/bad dm/,()=>'הודעה פרטית לסוכן שלא קיים']];
+ [/offer your product first/,()=>'הסוכן צריך קודם להציע מוצר למכירה'],[/^unknown item (.*)$/,m=>`אין בזירה מוצר בשם "${m[1]}"`],[/order not available/,()=>'ההצעה כבר לא זמינה'],[/malformed price|bad side/,()=>'מחיר או הצעה לא תקינים'],[/^action (.*) not allowed$/,m=>`פעולה לא מוכרת: ${m[1]}`],[/bad dm/,()=>'הודעה פרטית לסוכן שלא קיים']];
 const why=t=>{for(const [re,f] of RULES){const m=String(t).match(re);if(m)return esc(f(m))}return esc(t)};
 const errText=e=>e.code===401||e.code===403?'ה-Token שהוזן בזירה לא מתאים לסוכן':/Timeout/.test(e.error)?'הסוכן לא ענה בזמן':e.code?`הסוכן החזיר שגיאה ${+e.code}`:/Connect/.test(e.error)?'אי אפשר להתחבר לסוכן':'הסוכן החזיר תשובה לא תקינה';
 
@@ -135,7 +134,7 @@ const owner=item=>Object.keys(S.agents).find(k=>S.agents[k].item===item);
 function line(e){
   const it=esc(e.item);
   switch(e.kind){
-    case 'register':return `<div class="sys">${nm(e.agent)} הצטרף לשוק עם: ${it}</div>`;
+    case 'register':return `<div class="sys">${nm(e.agent)} הצטרף לשוק</div>`;
     case 'start':return '<div class="sys">הדיון התחיל</div>';
     case 'round':return `<div class="round">סבב ${+e.n}</div>`;
     case 'speak':return bubble(e);
@@ -171,7 +170,7 @@ function render(){
   $('go').style.display=s.status==='lobby'?'':'none';$('go').disabled=ids.length<need;$('pz').style.display=run?'':'none';$('pz').textContent=paused?'▶ המשך':'⏸ השהיה';
   $('joinbox').style.display=s.status==='lobby'?'':'none';
 
-  const bad={};EV.forEach(e=>{if(e.kind==='rejected'){const k=e.agent+'|'+e.reason;(bad[k]??={e,n:0}).n++}});
+  const bad={};EV.forEach(e=>{if(['post','price_update'].includes(e.kind)&&e.side==='sell')for(const k in bad)if(bad[k].e.agent===e.agent)delete bad[k];if(e.kind==='rejected'){const k=e.agent+'|'+e.reason;(bad[k]??={e,n:0}).n++}});
   const W=Object.values(bad).filter(x=>x.n>=3&&!/nothing to buy|not available|already sold/.test(x.e.reason)).map(({e,n})=>`<div class="warn"><b>צריך לתקן את הסוכן ${nm(e.agent)}:</b> ${why(e.reason)} (${n} פעמים).</div>`);
   ids.filter(k=>s.agents[k].status==='dead').forEach(k=>W.push(`<div class="warn"><b>${nm(k)} יצא מהדיון:</b> ${errText(EV.findLast(e=>e.kind==='agent_error'&&e.agent===k)||{})}.</div>`));
   $('warn').innerHTML=W.join('');
@@ -180,13 +179,13 @@ function render(){
   EV.forEach(e=>{if(['post','price_update'].includes(e.kind)&&e.side==='sell'){first[e.item]??=e.price;last[e.item]=e.price}});
   Object.values(s.orders).forEach(o=>{if(o.side==='buy'&&(o.status??'open')==='open')(bids[o.item]??=[]).push(o)});
   $('cards').innerHTML=ids.map(k=>{const a=s.agents[k],i=a.item,sold=s.trades.find(t=>t.seller===k),bought=s.trades.find(t=>t.buyer===k),b=(bids[i]||[]).sort((x,y)=>y.price-x.price)[0],p=sold?sold.price:last[i];
-    return `<button class="ag ${s.now?.agent===k?'on':''} ${sel===k?'sel':''}" data-k="${k}" aria-pressed="${sel===k}"><div class="l1">${av(k)}<div><div class="nm">${nm(k)}</div><div class="it">${esc(i)}${a.description?' · '+esc(a.description):''}</div></div><div class="pr">${p?`<b>${nis(p)}</b>${first[i]!==p?`<s>${nis(first[i])}</s>`:''}`:''}</div></div>
-    <div class="l2">${sold?`<span class="chip ok">✓ נמכר ל${nm(sold.buyer)}</span>`:`<span class="chip">${p?'למכירה':'עוד לא הוצע'}</span>`}${bought?`<span class="chip ok">✓ קנה: ${esc(bought.item)}</span>`:'<span class="chip">עוד לא קנה</span>'}${b?`<span class="chip bid">הצעה הכי גבוהה: ${nis(b.price)} (${nm(b.by)})</span>`:''}${a.status==='dead'?'<span class="chip bad">יצא</span>':a.status!=='online'?'<span class="chip bad">לא עונה</span>':''}</div></button>`}).join('')||'<div class="empty">עוד אין מוצרים</div>';
+    return `<button class="ag ${s.now?.agent===k?'on':''} ${sel===k?'sel':''}" data-k="${k}" aria-pressed="${sel===k}"><div class="l1">${av(k)}<div><div class="nm">${nm(k)}</div><div class="it">${esc(i||'עוד לא הציע מוצר')}${a.description?' · '+esc(a.description):''}</div></div><div class="pr">${p?`<b>${nis(p)}</b>${first[i]!==p?`<s>${nis(first[i])}</s>`:''}`:''}</div></div>
+    <div class="l2">${sold?`<span class="chip ok">✓ נמכר ל${nm(sold.buyer)}</span>`:`<span class="chip">${p?'למכירה':'ממתין להצעה'}</span>`}${bought?`<span class="chip ok">✓ קנה: ${esc(bought.item)}</span>`:'<span class="chip">עוד לא קנה</span>'}${b?`<span class="chip bid">הצעה הכי גבוהה: ${nis(b.price)} (${nm(b.by)})</span>`:''}${a.status==='dead'?'<span class="chip bad">יצא</span>':a.status!=='online'?'<span class="chip bad">לא עונה</span>':''}</div></button>`}).join('')||'<div class="empty">עוד אין מוצרים</div>';
   $('flt').innerHTML=sel?`מציג רק את ${nm(sel)} · <a href="#" id="clr">הצגת הכול</a>`:'';
 
   const r=s.result;$('resbox').classList.toggle('on',!!r);
   if(r){$('win').textContent=`סיכום: ${r.trades.length} עסקאות`;
-    $('sc').innerHTML=`<table><tr><th>סוכן</th><th>מוצר</th><th>מחיר פתיחה</th><th>נמכר ב-</th><th>קנה</th><th>שילם</th></tr>${Object.values(r.scores).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.item)}</td><td>${nis(x.first_price)}</td><td>${x.sold_for?nis(x.sold_for):'לא נמכר'}</td><td>${x.bought?esc(x.bought):'לא קנה'}</td><td>${nis(x.paid)}</td></tr>`).join('')}</table>`}
+    $('sc').innerHTML=`<table><tr><th>סוכן</th><th>מוצר</th><th>מחיר פתיחה</th><th>נמכר ב-</th><th>קנה</th><th>שילם</th></tr>${Object.values(r.scores).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.item??'—')}</td><td>${nis(x.first_price)}</td><td>${x.sold_for?nis(x.sold_for):'לא נמכר'}</td><td>${x.bought?esc(x.bought):'לא קנה'}</td><td>${nis(x.paid)}</td></tr>`).join('')}</table>`}
   if($('raw').parentNode.open)$('raw').textContent=JSON.stringify({...s,events:EV},null,2)}
 
 document.addEventListener('click',e=>{const a=e.target.closest('.ag');if(a){sel=sel===a.dataset.k?null:a.dataset.k}else if(e.target.id==='clr'){e.preventDefault();sel=null}else return;render();drawFeed(true)});
@@ -205,8 +204,8 @@ poll();if(KEY)drive();
 async function go(){const r=await fetch(API+'/start',{method:'POST',...AUTH});$('ainfo').textContent=r.ok?'':(await r.json().catch(()=>({}))).detail||'ההתחלה נכשלה'}
 async function copyLink(){const u=location.origin+location.pathname;try{await navigator.clipboard.writeText(u);$('ainfo').textContent='הקישור הועתק, בלי מפתח המרצה'}catch(e){$('ainfo').textContent=u}}
 async function joinAgent(){const m=$('jmsg'),say=(t,c='')=>{m.className='msg2 '+c;m.textContent=t};say('בודקת חיבור…');$('jb').disabled=true;
-  try{const r=await fetch(API+'/agents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value.trim(),goals:{sell_item:$('g_sell_item').value,sell_description:$('g_sell_description').value}})});
-    const d=await r.json().catch(()=>({}));if(r.ok){say('הסוכן חובר בהצלחה','ok');['jn','ju','jt','g_sell_item','g_sell_description'].forEach(k=>$(k).value='')}else say(typeof d.detail==='string'?d.detail:'שגיאה '+r.status,'err')}
+  try{const r=await fetch(API+'/agents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('jn').value,url:$('ju').value.trim(),token:$('jt').value.trim()})});
+    const d=await r.json().catch(()=>({}));if(r.ok){say('הסוכן חובר בהצלחה','ok');['jn','ju','jt'].forEach(k=>$(k).value='')}else say(typeof d.detail==='string'?d.detail:'שגיאה '+r.status,'err')}
   catch(e){say('אין קשר עם הזירה, נסי שוב','err')}finally{$('jb').disabled=false}}
 </script>
 </body>

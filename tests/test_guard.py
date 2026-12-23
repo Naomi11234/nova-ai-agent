@@ -13,7 +13,7 @@ def call(view, cfg=CFG):
     return c.post("/a2a", json=body, headers={"Authorization": "Bearer t"}).json()["result"]["parts"][0]["data"]["actions"]
 
 def test_opens_at_start_price():
-    assert {"type": "post", "side": "sell", "item": "bike", "price": 900} in call({"round": 1})
+    assert {"type": "post", "side": "sell", "item": "bike", "description": "", "price": 900} in call({"round": 1})
 
 def test_holds_price_until_there_is_a_need():
     assert call({"orders": MINE, "round": 2}) == []                                   # just posted, no reason to drop

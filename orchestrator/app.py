@@ -7,7 +7,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from .engine import Arena, new_room
 from .store import make_store
-from .validation import build_scenario, public_goals, validate_goals
+from .validation import build_scenario
 
 ROOT = pathlib.Path(__file__).parent
 MARKET = json.loads((ROOT.parent / "scenarios" / "market.json").read_text())      # the only scenario of this arena
@@ -39,7 +39,7 @@ def public_view(st, after=0):
     return {"code": st["code"], "group": st.get("group", ""), "title": st["scenario"]["title"], "scenario": st["scenario"], "status": st["status"], "round": st["round"],
             "orders": {k: o for k, o in st.get("orders", {}).items() if o["status"] == "open"}, "now": st.get("now"), "trades": st.get("trades", []),
             "agents": {k: {"name": a["name"], "status": a["status"], "tokens": a["tokens"],
-                           "item": (a.get("goals") or {}).get("sell_item", ""), "description": (a.get("goals") or {}).get("sell_description", "")}
+                           "item": (a.get("goals") or {}).get("sell_item", "") if any(o["by"] == k and o["side"] == "sell" for o in st.get("orders", {}).values()) else "", "description": (a.get("goals") or {}).get("sell_description", "")}
                        for k, a in A.items()},
             "public": st["public"][-30:], "dm_count": len(st["dms"]),
             "result": st["result"], "events": st["events"][max(0, after):], "events_total": len(st["events"])}
@@ -88,11 +88,8 @@ async def register(code: str, body: dict):
         raise HTTPException(400, "הסוכן בכתובת הזו כבר מחובר לזירה. כל מוכרת צריכה סוכן משלה בכתובת משלה.")
     if any(a["name"].casefold() == name.casefold() for a in st["agents"].values()):
         raise HTTPException(400, f"השם {name} כבר תפוס בזירה, בחרי שם אחר")
-    goals = public_goals(st["scenario"], body.get("goals"))
-    errs = validate_goals(st["scenario"], goals, [a["goals"]["sell_item"] for a in st["agents"].values()])
-    if errs: raise HTTPException(400, "; ".join(errs))
     await check_agent(url)
-    aid = Arena(st).register(name, url, body.get("token", ""), goals)
+    aid = Arena(st).register(name, url, body.get("token", ""))
     await store.save(st["code"], st)
     return {"agent_id": aid}
 
@@ -147,7 +144,7 @@ EXAMPLE_REPLY = {"jsonrpc": "2.0", "id": "<same id>", "result": {"kind": "messag
 # post / update_price / accept may also carry "text": one short sentence shown with the move
 ACTIONS = [
     {"type": "post", "side": "sell|buy", "item": "<a product from view.catalog>", "price": 100,
-     "rule": "offer your product, or bid on another; sell only your own product, buy only others'; a new order replaces your previous one on the same item+side; a crossing order trades immediately at the resting price"},
+     "description": "<optional, on your first sell offer>", "rule": "your first sell offer announces your product (any name you like); or bid on another product. sell only your own product, buy only others'; a new order replaces your previous one on the same item+side; a crossing order trades immediately at the resting price"},
     {"type": "update_price", "price": 90, "text": "<optional: why, shown with the move; also allowed on post and accept>", "rule": "change the price of your own product; can be used in any turn until it is sold"},
     {"type": "accept", "oid": "o1", "rule": "take another agent's open order at its price; skip orders with blocked=true"},
     {"type": "speak", "text": "...", "to": "a2", "rule": "to is optional: address one agent publicly, and it may answer right away"},
@@ -158,12 +155,11 @@ async def agent_spec(code: str, request: Request):
     st = current(await load(code)); s = st["scenario"]
     base = str(request.base_url).rstrip("/")
     doc = {
-        "_readme": "מפרט החיבור לזירה. בכל תור הסוכן מקבל את כל ההצעות הפתוחות של האחרים (view.orders), מחליט לפי ההגדרות שלך, ומפרסם מחיר חדש, קונה או מוותר על התור. איך הוא מחליט זה באחריותך: כללים, מודל שפה או אישור אנושי.",
+        "_readme": "מפרט החיבור לזירה. בכל תור הסוכן מקבל את כל ההצעות הפתוחות של האחרים (view.orders), מחליט לפי ההגדרות שלך, ומפרסם מחיר חדש, קונה או מוותר על התור. מה הסוכן מוכר נקבע בהצעת המכירה הראשונה שלו. איך הוא מחליט זה באחריותך: כללים, מודל שפה או אישור אנושי.",
         "arena": {"code": st["code"], "group": st.get("group", ""), "room_page": f"{base}/room/{st['code']}",
                   "register": {"method": "POST", "url": f"{base}/api/rooms/{st['code']}/agents",
-                               "body": {"name": "<שם הסוכן>", "url": "https://<agent>", "token": "<bearer token של הסוכן>", "goals": {"sell_item": "<שם המוצר>", "sell_description": "<תיאור>"}}}},
+                               "body": {"name": "<שם הסוכן>", "url": "https://<agent>", "token": "<bearer token של הסוכן>"}}},
         "scenario": {k: s[k] for k in ("title", "description", "goal", "kind", "forbidden", "limits", "end_conditions") if k in s},
-        "product_fields": s["product_fields"],
         "protocol": {"agent_card": "GET /.well-known/agent-card.json", "turn": "POST /a2a (JSON-RPC message/send, Authorization: Bearer <token>)",
                      "turn_input": "params.message.parts[kind=data].data = {type:'turn', view:{scenario, you, round, max_rounds, agents, catalog, you_sold, you_bought, orders, trades, trigger, rejected, public_messages, inbox}}. trigger=null בתור רגיל; אחרת מישהו פנה אלייך ואפשר להגיב מיד: {from, kind: bid|price_update|message, ...}. rejected = פעולות קודמות שלך שנדחו והסיבה.",
                      "look_anytime": f"GET {base}/api/rooms/{st['code']} (הצעות, מחירים ועסקאות, גם בין התורות)",

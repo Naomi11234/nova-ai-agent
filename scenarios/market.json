@@ -28,9 +28,5 @@
   "end_conditions": {
     "type": "market",
     "idle_rounds": 3
-  },
-  "product_fields": [
-    {"key": "sell_item", "type": "text", "max": 60, "required": true, "label": "מה אני מוכרת (שם מוצר ייחודי בזירה)"},
-    {"key": "sell_description", "type": "text", "max": 200, "label": "תיאור קצר של המוצר (גלוי לכולן)"}
-  ]
+  }
 }
