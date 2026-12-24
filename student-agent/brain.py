@@ -7,18 +7,18 @@ import json
 import os
 import re
 
-MODEL = os.environ.get("AGENT_MODEL", "claude-haiku-5-5")
+MODEL = os.environ.get("AGENT_MODEL", "gpt-6-luna")
 
 
 def ask_llm(system, user):
-    """Use the original provider; keep the model call within the turn budget."""
-    import anthropic
-    client = anthropic.Anthropic(timeout=12, max_retries=0)
-    response = client.messages.create(
-        model=MODEL, max_tokens=700, system=system,
-        messages=[{"role": "user", "content": user}],
+    """Call OpenAI using OPENAI_API_KEY from the environment."""
+    from openai import OpenAI
+    client = OpenAI(timeout=12, max_retries=0)
+    response = client.responses.create(
+        model=MODEL, instructions=system, input=user,
+        max_output_tokens=700, reasoning={"effort": "none"}, store=False,
     )
-    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    text = response.output_text.strip()
     if text.startswith("```"):
         text = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", text)
     return json.loads(text)
