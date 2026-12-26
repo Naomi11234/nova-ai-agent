@@ -193,12 +193,14 @@ def decide(m):
         return [opening_offer(m)] if not m.sold and m.mine["price"] is None else []
 
 
-def answer(m, buyer, price):
+def answer(m, buyer, price, report=None):
     """The LLM decides whether the incoming bid is worth accepting."""
     c = m.config
     if m.sold:
+        if report: report("rule")
         return False, "המוצר כבר נמכר."
     if type(price) is not int or price < c["min_price"]:
+        if report: report("rule")
         return False, "תודה על ההצעה; אשמח להצעה טובה יותר."
     try:
         bid = json.dumps({"buyer_id": buyer.get("id"), "buyer_name": safe_string(buyer.get("name"), 80),
@@ -211,9 +213,11 @@ def answer(m, buyer, price):
         if not isinstance(result, dict) or set(result) != {"accept", "text"} or type(result.get("accept")) is not bool:
             raise ValueError("invalid response schema")
         accepted = result["accept"]
+        if report: report("llm")
         fallback = "ההצעה משתלמת לי, אישרתי את העסקה." if accepted else "תודה, אני מעדיפה הצעה משופרת כרגע."
         return accepted, public_text(m, result.get("text"), fallback)
     except Exception as exc:
+        if report: report("fallback")
         print(f"LLM failed (answer): {type(exc).__name__}")
         # Preserve the price floor; only accept the current advertised price.
         current = m.mine["price"]
